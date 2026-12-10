@@ -1,4 +1,4 @@
--- HABITSTACKERS initial schema. Row Level Security is on for every table.
+-- HABITSETTERS initial schema. Row Level Security is on for every table.
 
 -- Tables -------------------------------------------------------------------
 

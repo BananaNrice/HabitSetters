@@ -1,6 +1,6 @@
-# HabitStackers
+# HabitSetters
 
-iOS app for Coach Cher's HABITSTACKERS membership. Expo (React Native), TypeScript, Expo Router, Supabase.
+iOS app for Coach Cher's HABITSETTERS membership. Expo (React Native), TypeScript, Expo Router, Supabase.
 
 ## Run it
 
@@ -40,6 +40,12 @@ npm run check   # typecheck, lint, tests (including row level security)
 
 ## Status
 
-Working: navigation, sign-up validation with 18+ check and consent boxes, log in and out, account deletion, Today check-offs with reward pop-up (sample tasks, not saved).
+Working: sign-up with 18+ check and consent boxes, log in and out, account deletion, onboarding, Today check-offs with reward pop-up and total days stacked, journal with sharing off by default, month calendar.
 
-Not built yet: onboarding, saving check-ins, journal, calendar, reflect days, monthly check-in, content page, announcements, direct chat, payment, profile editing, privacy screen, data download, Terms and Privacy pages, error and offline states, report and block.
+Check-ins, journal entries and onboarding answers are saved **on the phone only** (`src/lib/store.tsx`) until Supabase is connected. They are not encrypted by the app, so use test data. The stack is still a sample.
+
+Not built yet: reflect days and monthly check-in, content page, announcements, direct chat, payment, reminders, profile editing, full privacy screen, data download, Terms and Privacy pages, error and offline states, report and block.
+
+## Design
+
+All screens follow the Option D mockup. See [DESIGN.md](DESIGN.md).

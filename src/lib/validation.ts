@@ -29,7 +29,7 @@ export function checkDob(v: string, now: Date = new Date()): string {
   const beforeBirthday =
     now.getMonth() < month - 1 || (now.getMonth() === month - 1 && now.getDate() < day);
   if (beforeBirthday) age -= 1;
-  return age < MINIMUM_AGE ? 'Sorry, HABITSTACKERS is for adults 18 and over' : '';
+  return age < MINIMUM_AGE ? 'Sorry, HABITSETTERS is for adults 18 and over' : '';
 }
 
 export function checkPassword(v: string): string {
@@ -43,3 +43,11 @@ export function dobToIso(v: string): string {
   const [month, day, year] = v.split(' / ');
   return `${year}-${month}-${day}`;
 }
+
+/** 0 to 4, used for the password bars. */
+export function passwordStrength(v: string): number {
+  if (!v) return 0;
+  return [v.length >= 8, /[a-z]/.test(v) && /[A-Z]/.test(v), /\d/.test(v), /[^A-Za-z0-9]/.test(v) || v.length >= 12].filter(Boolean).length;
+}
+
+export const strengthName = (score: number) => ['Too short', 'Weak', 'Fair', 'Good', 'Strong'][score];

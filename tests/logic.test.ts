@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
+import { dayKey, dayState, emptyMemberData, isDone, parseMemberData, saveEntry, setDone, shownName, initials } from '../src/lib/member-data';
 import { sampleStack } from '../src/lib/sample-stack';
+import { nextTime, reminderTimes } from '../src/lib/reminders';
 import { countStackedDays, isReflectDay } from '../src/lib/stack';
 import { checkDob, checkPassword, dobToIso, formatDob } from '../src/lib/validation';
 
@@ -28,4 +30,212 @@ test('total days stacked survives a missed day', () => {
 test('reflect days start on the 26th', () => {
   assert.equal(isReflectDay(new Date(2026, 11, 25)), false);
   assert.equal(isReflectDay(new Date(2026, 11, 26)), true);
+});
+
+test('days use the local calendar, even late at night', () => {
+  assert.equal(dayKey(new Date(2026, 11, 5, 23, 30)), '2026-12-05');
+});
+
+test('check-ins can be added once and removed', () => {
+  let data = setDone(emptyMemberData, 'morning', '2026-12-05', true);
+  data = setDone(data, 'morning', '2026-12-05', true);
+  assert.equal(data.checkIns.length, 1);
+  assert.equal(dayState(data, sampleStack, '2026-12-05'), 'partial');
+  assert.equal(setDone(data, 'morning', '2026-12-05', false).checkIns.length, 0);
+});
+
+test('a journal entry checks the task off and stays private', () => {
+  assert.equal(emptyMemberData.coachCanReadJournal, false);
+  const data = saveEntry(emptyMemberData, { taskId: 'morning', day: '2026-12-05', text: 'coffee', shared: false, photos: [] });
+  assert.equal(isDone(data, 'morning', '2026-12-05'), true);
+  assert.equal(saveEntry(data, { taskId: 'morning', day: '2026-12-05', text: ' ', shared: false, photos: [] }).journal.length, 0);
+});
+
+test('a reflection can be photos only, and old saved entries get an empty photo list', () => {
+  const photoOnly = saveEntry(emptyMemberData, { taskId: 'morning', day: '2026-12-05', text: '', shared: false, photos: ['u/a.jpg'] });
+  assert.equal(photoOnly.journal.length, 1);
+  assert.equal(isDone(photoOnly, 'morning', '2026-12-05'), true);
+  const old = JSON.stringify({ ...emptyMemberData, journal: [{ taskId: 'morning', day: '2026-12-05', text: 'hi', shared: false }] });
+  assert.deepEqual(parseMemberData(old).journal[0].photos, []);
+});
+
+test('saved data survives a round trip and bad data is ignored', () => {
+  const data = setDone(emptyMemberData, 'action', '2026-12-05', true);
+  assert.deepEqual(parseMemberData(JSON.stringify(data)), data);
+  assert.deepEqual(parseMemberData('{broken'), emptyMemberData);
+});
+
+test('a chosen display name replaces the sign-up name', () => {
+  assert.equal(shownName(emptyMemberData, 'Jamie'), 'Jamie');
+  assert.equal(shownName({ ...emptyMemberData, displayName: ' Jam ' }, 'Jamie'), 'Jam');
+  assert.equal(initials('  jamie  santos lee '), 'JS');
+  assert.equal(initials(''), '');
+});
+
+test('reminder times fill gaps and cycle', () => {
+  assert.equal(reminderTimes({ morning: '06:30' }).morning, '06:30');
+  assert.equal(reminderTimes({}).evening, '21:00');
+  assert.equal(nextTime('action', '10:00'), '11:00');
+});
+
+// Saving to Supabase -------------------------------------------------------------------------
+
+import { diffMemberData, memberDataFromRemote, stackFromRow } from '../src/lib/sync';
+import { totalStackedDays } from '../src/lib/stack';
+
+test('only what changed is sent to the database', () => {
+  const start = { ...emptyMemberData, why: 'a', checkIns: [{ taskId: 't-1', day: '2026-12-09' }] };
+  assert.deepEqual(diffMemberData(start, start), []);
+
+  const next = saveEntry(
+    setDone({ ...start, onboarded: true, why: 'b', reminders: { morning: '08:00' } }, 't-1', '2026-12-09', false),
+    { taskId: 't-2', day: '2026-12-09', text: 'one\ntwo', shared: false, photos: [] },
+  );
+  const ops = diffMemberData(start, next);
+  assert.deepEqual(ops.find((o) => o.kind === 'profile'), { kind: 'profile', fields: { onboarded: true, why: 'b' } });
+  assert.ok(ops.some((o) => o.kind === 'reminder' && o.slot === 'morning' && o.time === '08:00'));
+  assert.ok(ops.some((o) => o.kind === 'check' && o.taskId === 't-1' && !o.done));
+  assert.ok(ops.some((o) => o.kind === 'check' && o.taskId === 't-2' && o.done));
+  assert.ok(ops.some((o) => o.kind === 'journal' && o.taskId === 't-2' && o.text === 'one\ntwo'));
+
+  const cleared = saveEntry(next, { taskId: 't-2', day: '2026-12-09', text: '  ', shared: false, photos: [] });
+  assert.ok(diffMemberData(next, cleared).some((o) => o.kind === 'journalDelete'));
+
+  // Photos: added, reordered and removed ones are sent as one list, with the files to delete.
+  const withPhotos = saveEntry(start, { taskId: 't-2', day: '2026-12-09', text: '', shared: true, photos: ['u/a.jpg', 'u/b.jpg'] });
+  const added = diffMemberData(start, withPhotos);
+  assert.ok(added.some((o) => o.kind === 'journal' && o.shared));
+  assert.deepEqual(added.find((o) => o.kind === 'photos'), { kind: 'photos', taskId: 't-2', day: '2026-12-09', paths: ['u/a.jpg', 'u/b.jpg'], removed: [] });
+  const trimmed = saveEntry(withPhotos, { taskId: 't-2', day: '2026-12-09', text: '', shared: true, photos: ['u/b.jpg'] });
+  assert.deepEqual(diffMemberData(withPhotos, trimmed), [{ kind: 'photos', taskId: 't-2', day: '2026-12-09', paths: ['u/b.jpg'], removed: ['u/a.jpg'] }]);
+  const deleted = saveEntry(trimmed, { taskId: 't-2', day: '2026-12-09', text: '', shared: true, photos: [] });
+  assert.deepEqual(diffMemberData(trimmed, deleted), [{ kind: 'journalDelete', taskId: 't-2', day: '2026-12-09', files: ['u/b.jpg'] }]);
+  assert.deepEqual(diffMemberData(start, { ...start, coachCanReadJournal: true }), [{ kind: 'consent', consent: 'coach_journal', granted: true }]);
+  assert.deepEqual(diffMemberData(start, { ...start, birthdayGreeting: true, emailNews: true }), [
+    { kind: 'consent', consent: 'birthday', granted: true },
+    { kind: 'consent', consent: 'marketing', granted: true },
+  ]);
+});
+
+test('saved rows turn back into the data the screens use', () => {
+  const data = memberDataFromRemote({
+    profile: { display_name: 'Jamie', why: null, support_style: 'gentle_nudges', onboarded: true },
+    reminders: [{ slot: 'morning', remind_at: '07:00:00' }, { slot: 'evening', remind_at: '21:30:00' }],
+    coachJournal: true,
+    checkIns: [{ task_id: 't-3', day: '2026-12-09' }],
+    journal: [
+      { task_id: 't-2', day: '2026-12-09', body: 'x', shared_with_community: true, reflection_photos: [{ path: 'u/b.jpg', position: 2 }, { path: 'u/a.jpg', position: 1 }] },
+      { task_id: null, day: '2026-12-09', body: 'orphan', shared_with_community: false, reflection_photos: [] },
+    ],
+  });
+  assert.equal(data.displayName, 'Jamie');
+  assert.equal(data.why, '');
+  assert.deepEqual(data.reminders, { morning: '07:00', evening: '21:30' });
+  assert.deepEqual(data.checkIns, [{ taskId: 't-3', day: '2026-12-09' }]);
+  assert.deepEqual(data.journal, [{ taskId: 't-2', day: '2026-12-09', text: 'x', shared: true, photos: ['u/a.jpg', 'u/b.jpg'] }]);
+  assert.equal(data.coachCanReadJournal, true);
+});
+
+test('a month’s stack from the database keeps Cher’s topic, headings and task order', () => {
+  const stack = stackFromRow({
+    month: '2026-12-01',
+    topic: ' Kindness ',
+    inner_heading: 'Kindness Within',
+    outer_heading: null,
+    stack_tasks: [
+      { id: 'o1', side: 'outer', position: 1, when_label: 'By noon', title: 'Do one kind thing', detail: 'Tell someone' },
+      { id: 'i2', side: 'inner', position: 2, when_label: 'Evening', title: 'Evening', detail: 'b' },
+      { id: 'i1', side: 'inner', position: 1, when_label: 'Morning', title: 'Morning', detail: 'a' },
+    ],
+  });
+  assert.equal(stack.month, '2026-12');
+  assert.equal(stack.topic, 'Kindness');
+  assert.equal(stack.innerHeading, 'Kindness Within');
+  assert.equal(stack.outerHeading, '');
+  assert.deepEqual(stack.tasks.map((t) => t.id), ['i1', 'i2', 'o1']);
+  assert.equal(stack.tasks[2].when, 'By noon');
+});
+
+test('total days stacked adds up across months with different tasks', () => {
+  const dec = { month: '2026-12', topic: 'A', innerHeading: '', outerHeading: '', tasks: [
+    { id: 'd1', side: 'inner' as const, when: '', title: '', detail: '' },
+    { id: 'd2', side: 'outer' as const, when: '', title: '', detail: '' },
+  ] };
+  const jan = { month: '2027-01', topic: 'B', innerHeading: '', outerHeading: '', tasks: [
+    { id: 'j1', side: 'inner' as const, when: '', title: '', detail: '' },
+  ] };
+  const checks = [
+    { taskId: 'd1', day: '2026-12-01' }, { taskId: 'd2', day: '2026-12-01' }, // full day
+    { taskId: 'd1', day: '2026-12-02' }, // half a day
+    { taskId: 'j1', day: '2027-01-05' }, // full day (one task)
+  ];
+  assert.equal(totalStackedDays([dec, jan], checks), 2);
+  assert.equal(totalStackedDays([], checks), 0);
+});
+
+import { checkDraft, cleanDraft, draftFromStack, emptyDraft, shiftMonth, monthLabel } from '../src/lib/stack-builder';
+
+test('stack builder: months, drafts and checks', () => {
+  assert.equal(shiftMonth('2026-12', 1), '2027-01');
+  assert.equal(shiftMonth('2027-01', -1), '2026-12');
+  assert.equal(monthLabel('2027-02'), 'February 2027');
+  const d = emptyDraft('2027-01');
+  assert.match(checkDraft(d)!, /topic/);
+  const full = {
+    ...d,
+    topic: ' Gratitude ',
+    innerHeading: 'Within',
+    outerHeading: 'In Action',
+    inner: [{ when: 'Morning', title: ' Write ', detail: '' }, { when: '', title: '   ', detail: '' }],
+    outer: [{ when: 'Day', title: 'Kind act', detail: '' }],
+  };
+  assert.equal(checkDraft(full), null);
+  assert.equal(cleanDraft(full).inner.length, 1);
+  assert.equal(cleanDraft(full).topic, 'Gratitude');
+  assert.match(checkDraft({ ...full, outer: [{ when: '', title: 'x', detail: '' }] })!, /time of day/);
+  const back = draftFromStack({ month: '2027-01', topic: 'T', innerHeading: 'A', outerHeading: 'B', tasks: [{ id: '1', side: 'outer', when: 'Day', title: 'x', detail: '' }] });
+  assert.equal(back.outer.length, 1);
+  assert.equal(back.inner.length, 0);
+});
+
+import { memberRows, memberStats } from '../src/lib/sync';
+
+test('members list: admin, active, ended and no access', () => {
+  const rows = memberRows(
+    [
+      { id: 'a', display_name: 'Cher', role: 'coach' },
+      { id: 'b', display_name: 'Ana', role: 'member' },
+      { id: 'c', display_name: 'Bo', role: 'member' },
+      { id: 'd', display_name: 'Cy', role: 'member' },
+    ],
+    [
+      { user_id: 'b', starts_on: '2026-12-01', ends_on: '2027-12-01' },
+      { user_id: 'c', starts_on: '2025-01-01', ends_on: '2025-12-31' },
+    ],
+    '2026-12-09',
+  );
+  assert.deepEqual(rows.map((r) => r.status), ['Admin', 'Active until 2027-12-01', 'Ended', 'No access yet']);
+  assert.equal(rows[0].admin, true);
+});
+
+test('member stats for the admin are totals, never streaks', () => {
+  const stack = {
+    month: '2026-12',
+    topic: 'Gratitude',
+    innerHeading: '',
+    outerHeading: '',
+    tasks: [
+      { id: 'i1', side: 'inner' as const, when: 'Morning', title: 'a', detail: '' },
+      { id: 'o1', side: 'outer' as const, when: 'Noon', title: 'b', detail: '' },
+    ],
+  };
+  const checks = [
+    { taskId: 'i1', day: '2026-12-01' },
+    { taskId: 'o1', day: '2026-12-01' },
+    { taskId: 'i1', day: '2026-12-02' },
+    { taskId: 'i1', day: '2026-12-04' },
+    { taskId: 'o1', day: '2026-12-04' },
+  ];
+  assert.deepEqual(memberStats([stack], checks, '2026-12'), { total: 2, month: 2, inner: 3, outer: 2 });
+  assert.deepEqual(memberStats([], checks, '2026-12'), { total: 0, month: 0, inner: 0, outer: 0 });
 });

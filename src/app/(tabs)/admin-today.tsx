@@ -1,0 +1,135 @@
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { Alert, StyleSheet, Text, View } from 'react-native';
+
+import { AdminHeader, Dots, SegmentBox, StatTile } from '@/components/admin-ui';
+import { Icon } from '@/components/icons';
+import { PressableScale } from '@/components/pressable-scale';
+import { Rise } from '@/components/rise';
+import { Avatar, Body, Button, Card, Chip, Heading, Screen, Section } from '@/components/ui';
+import { Colors, Type } from '@/constants/theme';
+import { useAuth } from '@/lib/auth';
+import { dayKey } from '@/lib/member-data';
+import { loadAdminToday } from '@/lib/remote';
+import { isReflectDay, LAST_PRACTICE_DAY } from '@/lib/stack';
+import { useStacks } from '@/lib/stack-data';
+import { supabase } from '@/lib/supabase';
+import { adminDay } from '@/lib/sync';
+import { useDisplayName } from '@/lib/use-display-name';
+import { useToday } from '@/lib/use-today';
+import { useViewMode } from '@/lib/view-mode';
+
+type Loaded = Awaited<ReturnType<typeof loadAdminToday>>;
+
+export default function AdminToday() {
+  const { user } = useAuth();
+  const name = useDisplayName();
+  const { current, isCoach } = useStacks();
+  const { setAdminView } = useViewMode();
+  const today = useToday();
+  const day = dayKey(today);
+  const [loaded, setLoaded] = useState<Loaded | null>(null);
+  const [problem, setProblem] = useState('');
+  const [filter, setFilter] = useState<'all' | 'open'>('all');
+
+  useFocusEffect(
+    useCallback(() => {
+      if (!supabase || !user || !isCoach) return;
+      loadAdminToday(supabase, user.id, day)
+        .then((found) => {
+          setLoaded(found);
+          setProblem('');
+        })
+        .catch(() => setProblem('Could not load members. Check your connection and open this page again.'));
+    }, [user, isCoach, day]),
+  );
+
+  const summary = adminDay(loaded?.members ?? [], loaded?.checkIns ?? [], current?.tasks ?? [], day);
+  const shown = summary.members.filter((m) => filter === 'all' || !(m.inner && m.outer));
+  const dayLine = [
+    today.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }),
+    current?.topic,
+    isReflectDay(today) ? 'reflect days' : `day ${today.getDate()} of ${LAST_PRACTICE_DAY}`,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  const reflections = loaded?.reflections ?? 0;
+
+  return (
+    <Screen>
+      <AdminHeader name={name} onMemberView={() => setAdminView(false)} />
+      <View style={styles.title}>
+        <Heading>today.</Heading>
+        <Text style={Type.body}>{dayLine}</Text>
+      </View>
+      <View style={styles.tiles}>
+        <StatTile value={summary.checkedIn} of={summary.total} label="Checked in" tone="ink" />
+        <StatTile value={summary.innerDone} label="Inner done" tone="mist" />
+        <StatTile value={summary.outerDone} label="Outer done" tone="gold" />
+      </View>
+      <PressableScale accessibilityRole="button" onPress={() => Alert.alert('Coming soon', 'Reading reflections will be added soon.')} style={styles.reflections}>
+        <Icon name="document" />
+        <Text style={[Type.title, styles.flex]}>
+          {reflections === 0 ? 'No new reflections today' : `${reflections} new ${reflections === 1 ? 'reflection' : 'reflections'} to read`}
+        </Text>
+        <Icon name="forward" />
+      </PressableScale>
+
+      <View style={styles.listHead}>
+        <Section>members</Section>
+        <SegmentBox>
+          <Chip label="All" selected={filter === 'all'} onPress={() => setFilter('all')} />
+          <Chip label="Not done" selected={filter === 'open'} onPress={() => setFilter('open')} />
+        </SegmentBox>
+      </View>
+
+      {problem ? (
+        <Card>
+          <Section>something went wrong</Section>
+          <Body>{problem}</Body>
+        </Card>
+      ) : loaded && summary.total === 0 ? (
+        <Card>
+          <Section>no members yet</Section>
+          <Body>People with an active membership will show here. Memberships are added by hand until payments are connected.</Body>
+        </Card>
+      ) : (
+        shown.map((m, i) => {
+          const stacked = m.inner && m.outer;
+          return (
+            <Rise index={i} key={m.id}>
+              <View style={styles.member}>
+                <Avatar name={m.name} size={40} color={stacked ? Colors.butter : Colors.pill} />
+                <View style={styles.flex}>
+                  <PressableScale accessibilityRole="link" accessibilityLabel={`Open ${m.name}`} onPress={() => router.push({ pathname: '/admin-member', params: { id: m.id } })} style={styles.nameLink}>
+                    <Text numberOfLines={1} style={[Type.title, styles.nameText]}>{m.name}</Text>
+                  </PressableScale>
+                  <Text style={Type.label}>{m.daysStacked} {m.daysStacked === 1 ? 'day' : 'days'} stacked</Text>
+                </View>
+                <Dots inner={m.inner} outer={m.outer} />
+                {stacked ? (
+                  <Text style={[Type.small, styles.stacked]}>Stacked</Text>
+                ) : (
+                  <Button label="Nudge" onPress={() => Alert.alert('Coming soon', 'Nudges will work once push notifications are built.')} style={styles.nudge} />
+                )}
+              </View>
+            </Rise>
+          );
+        })
+      )}
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  title: { marginTop: 18, paddingHorizontal: 8, gap: 4 },
+  tiles: { flexDirection: 'row', gap: 8, marginTop: 14 },
+  reflections: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 14, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 20, borderWidth: 2, borderColor: Colors.ink },
+  listHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 22, marginBottom: 6, paddingLeft: 8 },
+  member: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: Colors.hairline },
+  nameLink: { alignSelf: 'flex-start', minHeight: 24 },
+  nameText: { textDecorationLine: 'underline' },
+  stacked: { minWidth: 72, textAlign: 'center' },
+  nudge: { height: 36, minWidth: 68, paddingHorizontal: 12 },
+});
