@@ -1,17 +1,5 @@
-
-import { Rise } from '@/components/rise';
-import { Body, Card, Screen, Section, Title } from '@/components/ui';
+import { Chat } from '@/components/chat';
 
 export default function Community() {
-  return (
-    <Screen>
-      <Title title="community." />
-      <Rise index={0} style={{ marginTop: 18 }}>
-        <Card>
-          <Section>coming soon</Section>
-          <Body>Announcements and wins from members will appear here.</Body>
-        </Card>
-      </Rise>
-    </Screen>
-  );
+  return <Chat coach={false} />;
 }
