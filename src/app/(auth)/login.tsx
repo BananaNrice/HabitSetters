@@ -1,7 +1,10 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
 
-import { Body, Button, Field, Heading, Screen } from '@/components/ui';
+import { Field } from '@/components/field';
+import { Button, Detail, Footer, Screen, Title, TopBar } from '@/components/ui';
+import { Colors, Type } from '@/constants/theme';
 import { useAuth } from '@/lib/auth';
 import { checkEmail } from '@/lib/validation';
 
@@ -11,6 +14,8 @@ export default function Login() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+
+  const left = [!checkEmail(email), !!password].filter((ok) => !ok).length;
 
   async function submit() {
     setBusy(true);
@@ -26,12 +31,26 @@ export default function Login() {
 
   return (
     <Screen>
-      <Button label="Back" outline onPress={() => router.back()} />
-      <Heading>welcome back.</Heading>
-      {demo && <Body>Demo mode: any valid email and password will work.</Body>}
-      <Field label="Email" value={email} onChangeText={setEmail} autoCapitalize="none" autoComplete="email" keyboardType="email-address" />
-      <Field label="Password" value={password} onChangeText={setPassword} secureTextEntry autoComplete="current-password" error={error} />
-      <Button label={busy ? 'Logging in…' : 'Log in'} onPress={submit} disabled={busy || !!checkEmail(email) || !password} />
+      <TopBar onBack={() => router.back()} />
+      <Title title="welcome back.">Log in to pick up your stack where you left it.</Title>
+      <View style={styles.form}>
+        {demo && <Detail>Demo mode: any valid email and password will work.</Detail>}
+        <Field label="Email" value={email} onChangeText={setEmail} error={checkEmail(email)} helper="The email you signed up with" ok="Looks good" autoCapitalize="none" autoComplete="email" keyboardType="email-address" placeholder="you@example.com" />
+        <Field label="Password" value={password} onChangeText={setPassword} problem={error} helper="Your password" secureTextEntry autoComplete="current-password" placeholder="Your password" />
+      </View>
+      <Footer>
+        <Button label="Log in" onPress={submit} loading={busy} disabled={left > 0} />
+        <Text style={styles.hint}>{left ? `${left} ${left === 1 ? 'field' : 'fields'} left to complete` : 'All set. Tap to log in.'}</Text>
+        <Text style={styles.switch}>
+          New here? <Text accessibilityRole="link" style={Type.small} onPress={() => router.replace('/signup')}>Sign up</Text>
+        </Text>
+      </Footer>
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  form: { marginTop: 24, paddingHorizontal: 8, gap: 16 },
+  hint: { ...Type.detail, textAlign: 'center', lineHeight: 44 },
+  switch: { ...Type.detail, textAlign: 'center', color: Colors.muted },
+});

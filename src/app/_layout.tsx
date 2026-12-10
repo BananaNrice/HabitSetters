@@ -1,26 +1,54 @@
 import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold } from '@expo-google-fonts/inter';
 import { Outfit_700Bold, Outfit_800ExtraBold } from '@expo-google-fonts/outfit';
 import { useFonts } from 'expo-font';
-import { Stack } from 'expo-router';
+import { Stack, type ErrorBoundaryProps } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 
+import { ErrorNotice, MembershipEndedNotice, OfflineNotice, SessionNotice } from '@/components/notices';
 import { AuthProvider, useAuth } from '@/lib/auth';
+import { useOfflineAtStart } from '@/lib/offline';
+import { totalStackedDays } from '@/lib/stack';
+import { dayKey } from '@/lib/member-data';
+import { StackProvider, useStacks } from '@/lib/stack-data';
+import { MemberDataProvider, useMemberData } from '@/lib/store';
+import { ViewModeProvider } from '@/lib/view-mode';
 
 SplashScreen.preventAutoHideAsync();
+
+/** Shown by Expo Router when a screen crashes. */
+export function ErrorBoundary({ retry }: ErrorBoundaryProps) {
+  return <ErrorNotice onRetry={retry} />;
+}
 
 export default function RootLayout() {
   return (
     <AuthProvider>
       <StatusBar style="dark" />
-      <Navigator />
+      <MemberData />
     </AuthProvider>
   );
 }
 
+function MemberData() {
+  const { user } = useAuth();
+  return (
+    <MemberDataProvider userId={user?.id ?? null}>
+      <StackProvider userId={user?.id ?? null}>
+        <ViewModeProvider key={user?.id ?? 'signed-out'} userId={user?.id ?? null}>
+          <Navigator />
+        </ViewModeProvider>
+      </StackProvider>
+    </MemberDataProvider>
+  );
+}
+
 function Navigator() {
-  const { user, loading } = useAuth();
+  const { user, loading, expired, clearExpired } = useAuth();
+  const { data, loading: dataLoading } = useMemberData();
+  const { all, current, loading: stacksLoading, membershipEnded } = useStacks();
+  const { offline, retry, carryOn } = useOfflineAtStart();
   const [fontsLoaded, fontError] = useFonts({
     Inter_400Regular,
     Inter_500Medium,
@@ -28,21 +56,41 @@ function Navigator() {
     Outfit_700Bold,
     Outfit_800ExtraBold,
   });
-  const ready = !loading && (fontsLoaded || !!fontError);
+  const ready = !loading && !dataLoading && !stacksLoading && (fontsLoaded || !!fontError);
 
   useEffect(() => {
     if (ready) SplashScreen.hideAsync();
   }, [ready]);
 
   if (!ready) return null;
+  if (user && data.onboarded && offline) {
+    const day = dayKey(new Date());
+    const saved = (current?.tasks ?? []).map((t) => ({
+      title: t.title,
+      when: t.when,
+      done: data.checkIns.some((c) => c.taskId === t.id && c.day === day),
+    }));
+    return <OfflineNotice saved={saved} onRetry={retry} onOpenToday={carryOn} />;
+  }
+  if (!user && expired) return <SessionNotice onLogin={clearExpired} />;
+  if (user && data.onboarded && membershipEnded) {
+    return <MembershipEndedNotice stacks={all.length} days={totalStackedDays(all, data.checkIns)} />;
+  }
 
   return (
-    <Stack screenOptions={{ headerShown: false }}>
+    <Stack screenOptions={{ headerShown: false, animation: 'fade' }}>
       <Stack.Protected guard={!user}>
         <Stack.Screen name="(auth)" />
       </Stack.Protected>
-      <Stack.Protected guard={!!user}>
+      <Stack.Protected guard={!!user && !data.onboarded}>
+        <Stack.Screen name="onboarding" />
+      </Stack.Protected>
+      <Stack.Protected guard={!!user && data.onboarded}>
         <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="journal" />
+        <Stack.Screen name="calendar" />
+        <Stack.Screen name="edit-profile" />
+        <Stack.Screen name="reminders" />
       </Stack.Protected>
     </Stack>
   );

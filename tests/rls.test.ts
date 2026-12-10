@@ -35,6 +35,14 @@ before(async () => {
     create function auth.uid() returns uuid language sql stable
       as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
     grant usage on schema auth, public to anon, authenticated;
+    -- Small stand-in for Supabase Storage.
+    create schema storage;
+    create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
+    create table storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text, name text);
+    create function storage.foldername(name text) returns text[] language sql as $$ select string_to_array(name, '/') $$;
+    grant usage on schema storage to authenticated;
+    grant select, insert, delete on storage.objects to authenticated;
+    alter table storage.objects enable row level security;
   `);
   for (const file of readdirSync('supabase/migrations').sort()) {
     await db.exec(readFileSync(`supabase/migrations/${file}`, 'utf8'));
@@ -103,4 +111,234 @@ test('deleting an account removes only that member', async () => {
   assert.equal(await count(`select 1 from public.journal_entries where user_id = '${B}'`), 0);
   assert.equal(await count(`select 1 from public.direct_messages where member_id = '${B}'`), 0);
   assert.equal(await count('select 1 from public.profiles'), 2);
+});
+
+test('seed adds each month once and can be run again', async () => {
+  const seed = readFileSync('supabase/seed.sql', 'utf8');
+  await db.exec(seed);
+  await db.exec(seed);
+  assert.equal(await count('select 1 from public.stacks'), 3);
+  assert.equal(await count('select 1 from public.stack_tasks'), 9);
+  assert.equal(await count(`select 1 from public.stacks where inner_heading = 'Gratitude Within' and outer_heading = 'Gratitude in Action'`), 3);
+});
+
+test('members save reminders, journal entries and onboarding for themselves only', async () => {
+  const task = (await db.query<{ id: string }>('select id from public.stack_tasks limit 1')).rows[0].id;
+  await as(A, async () => {
+    await db.query(`insert into public.reminder_times (slot, remind_at) values ('morning', $1)`, ['07:30']);
+    await assert.rejects(db.query(`insert into public.reminder_times (slot, remind_at) values ('lunch', $1)`, ['12:00']));
+    await db.query('update public.profiles set onboarded = true where id = $1', [A]);
+    await db.query('insert into public.journal_entries (day, body, task_id) values (current_date, $1, $2)', ['one', task]);
+    // One entry per task per day: a second insert must fail, an update must work.
+    await assert.rejects(
+      db.query('insert into public.journal_entries (day, body, task_id) values (current_date, $1, $2)', ['two', task]),
+    );
+    await db.query('update public.journal_entries set body = $1 where task_id = $2', ['edited', task]);
+    assert.equal(await count('select 1 from public.reminder_times'), 1);
+  });
+  await as(COACH, async () => {
+    assert.equal(await count('select 1 from public.reminder_times'), 0);
+    assert.equal(await count(`select 1 from public.journal_entries where body = 'edited'`), 0);
+    await assert.rejects(db.query(`insert into public.reminder_times (user_id, slot, remind_at) values ($1, 'evening', $2)`, [A, '08:00']));
+  });
+});
+
+// Reflections, sharing, community feed and moderation ---------------------------------------
+
+const D = '00000000-0000-0000-0000-00000000000d'; // member
+const E = '00000000-0000-0000-0000-00000000000e'; // signed up, no membership
+const F = '00000000-0000-0000-0000-00000000000f'; // second member (B was deleted by an earlier test)
+
+test('sharing: a shared reflection with photos reaches other members, a private one does not', async () => {
+  await signUp(D, 'Member D', '1991-01-01');
+  await signUp(E, 'Member E', '1993-03-03');
+  await signUp(F, 'Member F', '1994-04-04');
+  await db.exec(`insert into public.memberships values ('${F}', current_date - 1, current_date + 365)`);
+  await db.exec(`insert into public.memberships values ('${D}', current_date - 1, current_date + 365)`);
+  const task = (await db.query<{ id: string }>('select id from public.stack_tasks limit 1')).rows[0].id;
+  const [shared, hidden] = await as(A, async () => {
+    const one = await db.query<{ id: string }>(
+      `insert into public.journal_entries (day, body, task_id, shared_with_community)
+       values (current_date - 3, 'grateful', $1, true) returning id`, [task]);
+    const two = await db.query<{ id: string }>(
+      `insert into public.journal_entries (day, body, task_id) values (current_date - 4, 'secret', $1) returning id`, [task]);
+    for (const [entry, n] of [[one.rows[0].id, 1], [two.rows[0].id, 1]] as const) {
+      await db.query('insert into public.reflection_photos (entry_id, path, position) values ($1, $2, $3)', [entry, `${A}/${entry}/${n}.jpg`, n]);
+    }
+    return [one.rows[0].id, two.rows[0].id];
+  });
+
+  await as(F, async () => {
+    const feed = (await db.query<{ entry_id: string; author_name: string; photo_paths: string[]; topic: string | null }>('select * from public.community_feed()')).rows;
+    assert.equal(feed.length, 1);
+    assert.equal(feed[0].entry_id, shared);
+    assert.equal(feed[0].author_name, 'Member A');
+    assert.equal(feed[0].photo_paths.length, 1);
+    assert.equal(await count(`select 1 from public.reflection_photos where entry_id = '${hidden}'`), 0);
+    assert.equal(await count(`select 1 from public.journal_entries where id = '${hidden}'`), 0);
+    // A member cannot read another member's profile, only the name through the feed.
+    assert.equal(await count(`select 1 from public.profiles where id = '${A}'`), 0);
+  });
+  await as(E, async () => {
+    assert.equal(await count('select 1 from public.community_feed()'), 0); // no membership
+    assert.equal(await count(`select 1 from public.journal_entries where id = '${shared}'`), 0);
+  });
+  assert.ok((await db.query<{ shared_at: string | null }>(`select shared_at from public.journal_entries where id = '${shared}'`)).rows[0].shared_at);
+  assert.equal((await db.query<{ shared_at: string | null }>(`select shared_at from public.journal_entries where id = '${hidden}'`)).rows[0].shared_at, null);
+});
+
+test('photos: at most 4 per reflection, only into your own folder, files readable only when allowed', async () => {
+  const entry = (await db.query<{ id: string }>(`select id from public.journal_entries where body = 'grateful'`)).rows[0].id;
+  await as(A, async () => {
+    for (const n of [2, 3, 4]) {
+      await db.query('insert into public.reflection_photos (entry_id, path, position) values ($1, $2, $3)', [entry, `${A}/${entry}/${n}.jpg`, n]);
+    }
+    await assert.rejects(db.query('insert into public.reflection_photos (entry_id, path, position) values ($1, $2, 5)', [entry, `${A}/${entry}/5.jpg`]));
+    await db.query(`insert into storage.objects (bucket_id, name) values ('reflection-photos', $1)`, [`${A}/${entry}/1.jpg`]);
+    await assert.rejects(db.query(`insert into storage.objects (bucket_id, name) values ('reflection-photos', $1)`, [`${F}/${entry}/9.jpg`]));
+    await assert.rejects(db.query('insert into public.reflection_photos (entry_id, path, position) values ($1, $2, 1)', [entry, `${F}/x.jpg`]));
+  });
+  const privateEntry = (await db.query<{ id: string }>(`select id from public.journal_entries where body = 'secret'`)).rows[0].id;
+  await db.query(`insert into storage.objects (bucket_id, name) values ('reflection-photos', $1)`, [`${A}/${privateEntry}/1.jpg`]);
+  await as(F, async () => {
+    assert.equal(await count(`select 1 from storage.objects where name = '${A}/${entry}/1.jpg'`), 1); // shared
+    assert.equal(await count(`select 1 from storage.objects where name = '${A}/${privateEntry}/1.jpg'`), 0); // private
+  });
+  await as(COACH, async () => {
+    assert.equal(await count(`select 1 from storage.objects where name = '${A}/${privateEntry}/1.jpg'`), 0); // no opt-in
+  });
+});
+
+test('cheers, reports and blocks', async () => {
+  const entry = (await db.query<{ id: string }>(`select id from public.journal_entries where body = 'grateful'`)).rows[0].id;
+  const secret = (await db.query<{ id: string }>(`select id from public.journal_entries where body = 'secret'`)).rows[0].id;
+  await as(F, async () => {
+    await db.query('insert into public.cheers (entry_id) values ($1)', [entry]);
+    await assert.rejects(db.query('insert into public.cheers (entry_id) values ($1)', [secret])); // not visible
+    const row = (await db.query<{ cheers: string; cheered: boolean }>('select * from public.community_feed()')).rows[0];
+    assert.equal(Number(row.cheers), 1);
+    assert.equal(row.cheered, true);
+    await db.query(`insert into public.reports (entry_id, author_id, reason) values ($1, $2, 'inappropriate')`, [entry, A]);
+    await assert.rejects(db.query(`insert into public.reports (entry_id, author_id, reason) values ($1, $2, 'spam')`, [entry, A])); // once each
+  });
+  await as(D, async () => {
+    assert.equal(await count('select 1 from public.reports'), 0); // not theirs
+    await assert.rejects(db.query(`insert into public.reports (entry_id, author_id, reason) values ($1, $2, 'spam')`, [entry, F])); // wrong author
+  });
+  await as(COACH, async () => assert.equal(await count('select 1 from public.reports'), 1));
+
+  // Blocking hides posts both ways.
+  await as(F, async () => {
+    await db.query('insert into public.blocks (blocked_id) values ($1)', [A]);
+    assert.equal(await count('select 1 from public.community_feed()'), 0);
+    assert.equal(await count(`select 1 from public.journal_entries where id = '${entry}'`), 0);
+  });
+  await as(A, async () => {
+    await db.query(`insert into public.journal_entries (day, body, shared_with_community) values (current_date - 8, 'from A', true)`);
+  });
+  await as(F, async () => {
+    await db.query(`insert into public.journal_entries (day, body, shared_with_community) values (current_date - 9, 'from F', true)`);
+  });
+  await as(A, async () => {
+    const names = (await db.query<{ author_name: string }>('select * from public.community_feed()')).rows.map((r) => r.author_name);
+    assert.ok(!names.includes('Member F'));
+  });
+  await as(F, async () => {
+    await assert.rejects(db.query('insert into public.blocks (blocked_id) values ($1)', [F])); // not yourself
+    await db.query('delete from public.blocks where blocked_id = $1', [A]);
+    assert.ok((await count('select 1 from public.community_feed()')) >= 2);
+  });
+});
+
+test('the coach can take a post down, members cannot', async () => {
+  const entry = (await db.query<{ id: string }>(`select id from public.journal_entries where body = 'grateful'`)).rows[0].id;
+  await as(F, async () => {
+    await assert.rejects(db.query('select public.coach_unshare($1)', [entry]));
+  });
+  await as(COACH, async () => {
+    await db.query('select public.coach_unshare($1)', [entry]);
+    assert.equal(await count(`select 1 from public.reports where status = 'open'`), 0);
+    await db.query(`update public.reports set status = 'resolved'`);
+  });
+  await as(F, async () => {
+    const ids = (await db.query<{ entry_id: string }>('select entry_id from public.community_feed()')).rows.map((r) => r.entry_id);
+    assert.ok(!ids.includes(entry));
+    // Only the coach can change a report: a member's update matches no rows.
+    assert.equal((await db.query(`update public.reports set status = 'open' returning id`)).rows.length, 0);
+  });
+  await as(A, async () => {
+    // The member keeps their copy.
+    assert.equal(await count(`select 1 from public.journal_entries where id = '${entry}'`), 1);
+  });
+});
+
+test('stack builder: only the coach can save a month, and re-saving keeps task ids', async () => {
+  const month = '2027-06-01';
+  const save = (topic: string) =>
+    db.query<{ id: string }>(
+      `insert into public.stacks (month, topic, inner_heading, outer_heading) values ($1, $2, 'In', 'Out')
+       on conflict (month) do update set topic = excluded.topic returning id`,
+      [month, topic],
+    );
+  const addTask = (stack: string, position: number, title: string) =>
+    db.query(
+      `insert into public.stack_tasks (stack_id, side, position, when_label, title, detail)
+       values ($1, 'inner', $2, 'Morning', $3, '')
+       on conflict (stack_id, side, position) do update set title = excluded.title`,
+      [stack, position, title],
+    );
+  // A member's save changes nothing.
+  await as(D, async () => {
+    await assert.rejects(save('Sneaky'));
+  });
+  const { stackId, firstId } = await as(COACH, async () => {
+    const stack = (await save('Joy')).rows[0].id;
+    await addTask(stack, 1, 'One');
+    await addTask(stack, 2, 'Two');
+    const first = (await db.query<{ id: string }>('select id from public.stack_tasks where stack_id = $1 and position = 1', [stack])).rows[0].id;
+    await save('Joy 2');
+    await addTask(stack, 1, 'One edited');
+    await db.query(`delete from public.stack_tasks where stack_id = $1 and side = 'inner' and position > 1`, [stack]);
+    return { stackId: stack, firstId: first };
+  });
+  const rows = (await db.query<{ id: string; title: string }>('select id, title from public.stack_tasks where stack_id = $1', [stackId])).rows;
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].id, firstId);
+  assert.equal(rows[0].title, 'One edited');
+  // Members with access can read the new month.
+  await as(D, async () => {
+    assert.equal(await count(`select 1 from public.stacks where month = '${month}'`), 1);
+  });
+});
+
+test('dummy data script builds six members and can be run twice', async () => {
+  await db.exec(`
+    alter table auth.users add column instance_id uuid, add column aud text, add column role text, add column email text,
+      add column encrypted_password text, add column email_confirmed_at timestamptz, add column raw_app_meta_data jsonb,
+      add column created_at timestamptz, add column updated_at timestamptz, add column confirmation_token text,
+      add column recovery_token text, add column email_change_token_new text, add column email_change text;
+  `);
+  // The script needs a stack for the current month.
+  await db.exec(`
+    with s as (
+      insert into public.stacks (month, topic, inner_heading, outer_heading)
+      values (date_trunc('month', current_date)::date, 'Gratitude', 'Within', 'In Action')
+      on conflict (month) do update set topic = excluded.topic returning id)
+    insert into public.stack_tasks (stack_id, side, position, when_label, title)
+    select s.id, v.side, v.position, 'Morning', 'Task' from s, (values ('inner', 1), ('inner', 2), ('outer', 1)) as v(side, position)
+    on conflict do nothing;
+  `);
+  const script = readFileSync('supabase/dummy-data.sql', 'utf8');
+  await db.exec(script);
+  await db.exec(script);
+  const dummies = `select 1 from auth.users where email like '%@dummy.habitsetters.test'`;
+  assert.equal(await count(dummies), 6);
+  assert.equal(await count(`select 1 from public.profiles where display_name = 'Maya Reyes'`), 1);
+  assert.equal(await count(`select 1 from public.memberships where user_id::text like 'd0000000%'`), 6);
+  assert.ok((await count(`select 1 from public.check_ins where user_id::text like 'd0000000%'`)) > 6);
+  assert.equal(await count(`select 1 from public.journal_entries where user_id::text like 'd0000000%' and day = current_date`), 4);
+  assert.equal(await count(`select 1 from public.journal_entries where user_id::text like 'd0000000%' and shared_with_community and shared_at is not null`), 4);
+  // Removing them leaves nothing behind.
+  await db.exec(`delete from auth.users where email like '%@dummy.habitsetters.test'`);
+  assert.equal(await count(`select 1 from public.check_ins where user_id::text like 'd0000000%'`), 0);
 });

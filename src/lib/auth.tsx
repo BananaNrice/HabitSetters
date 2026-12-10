@@ -1,5 +1,7 @@
-import { createContext, use, useEffect, useState, type PropsWithChildren } from 'react';
+import { createContext, use, useEffect, useRef, useState, type PropsWithChildren } from 'react';
 
+import { clearMemberData } from './store';
+import { deleteAllPhotos } from './photos';
 import { supabase } from './supabase';
 
 type User = { id: string; name: string };
@@ -19,14 +21,27 @@ type Auth = {
   signIn: (email: string, password: string) => Promise<void>;
   /** Resolves to true when the member must confirm their email before logging in. */
   signUp: (input: SignUpInput) => Promise<boolean>;
+  /** True when the session ended without the member logging out. */
+  expired: boolean;
+  clearExpired: () => void;
   signOut: () => Promise<void>;
+  changePassword: (password: string) => Promise<void>;
   deleteAccount: () => Promise<void>;
 };
 
 const AuthContext = createContext<Auth | null>(null);
 
-// Demo mode lets you click through the app before Supabase exists. Never in release builds.
-const demo = !supabase && __DEV__;
+// Demo mode lets you click through the app before Supabase exists. Never in release builds,
+// except the shareable browser preview, which is built with EXPO_PUBLIC_PREVIEW=1 (see README).
+const demo = !supabase && (__DEV__ || process.env.EXPO_PUBLIC_PREVIEW === '1');
+
+// Keeps the demo user signed in between restarts.
+const DEMO_USER = 'demo-user';
+
+function readDemoUser(): User | null {
+  const name = demo ? localStorage.getItem(DEMO_USER) : null;
+  return name ? { id: 'demo', name } : null;
+}
 
 function requireClient() {
   if (!supabase) throw new Error('Supabase is not configured. See .env.example.');
@@ -34,13 +49,23 @@ function requireClient() {
 }
 
 export function AuthProvider({ children }: PropsWithChildren) {
-  const [user, setUser] = useState<User | null>(null);
+  const [user, setUser] = useState<User | null>(readDemoUser);
   const [loading, setLoading] = useState(Boolean(supabase));
+  const [expired, setExpired] = useState(false);
+  const signedIn = useRef(false);
+  const leaving = useRef(false);
 
   useEffect(() => {
     if (!supabase) return;
     // Fires once with the stored session, then on every change.
-    const { data } = supabase.auth.onAuthStateChange((_event, session) => {
+    const { data } = supabase.auth.onAuthStateChange((event, session) => {
+      // Signed out by the server or an expired token, not by the member.
+      if (event === 'SIGNED_OUT' && signedIn.current && !leaving.current) setExpired(true);
+      signedIn.current = Boolean(session);
+      if (session) {
+        leaving.current = false;
+        setExpired(false);
+      }
       setUser(
         session ? { id: session.user.id, name: session.user.user_metadata.display_name ?? 'friend' } : null,
       );
@@ -49,18 +74,30 @@ export function AuthProvider({ children }: PropsWithChildren) {
     return () => data.subscription.unsubscribe();
   }, []);
 
+  function startDemo(name: string) {
+    localStorage.setItem(DEMO_USER, name);
+    setUser({ id: 'demo', name });
+  }
+
+  function endDemo() {
+    localStorage.removeItem(DEMO_USER);
+    setUser(null);
+  }
+
   const value: Auth = {
     user,
     loading,
     demo,
+    expired,
+    clearExpired: () => setExpired(false),
     async signIn(email, password) {
-      if (demo) return setUser({ id: 'demo', name: 'Jamie' });
+      if (demo) return startDemo('Jamie');
       const { error } = await requireClient().auth.signInWithPassword({ email: email.trim(), password });
       if (error) throw error;
     },
     async signUp(input) {
       if (demo) {
-        setUser({ id: 'demo', name: input.name.trim() });
+        startDemo(input.name.trim());
         return false;
       }
       const { data, error } = await requireClient().auth.signUp({
@@ -79,15 +116,28 @@ export function AuthProvider({ children }: PropsWithChildren) {
       return !data.session;
     },
     async signOut() {
-      if (demo) return setUser(null);
+      if (demo) return endDemo();
+      leaving.current = true;
       const { error } = await requireClient().auth.signOut();
       if (error) throw error;
     },
+    async changePassword(password) {
+      if (demo) return;
+      const { error } = await requireClient().auth.updateUser({ password });
+      if (error) throw error;
+    },
     async deleteAccount() {
-      if (demo) return setUser(null);
+      if (demo) {
+        clearMemberData('demo');
+        return endDemo();
+      }
       const client = requireClient();
+      // Photo files are not removed with the account row, so delete them first.
+      if (user) await deleteAllPhotos(client, user.id);
       const { error } = await client.rpc('delete_my_account');
       if (error) throw error;
+      if (user) clearMemberData(user.id);
+      leaving.current = true;
       await client.auth.signOut({ scope: 'local' });
     },
   };

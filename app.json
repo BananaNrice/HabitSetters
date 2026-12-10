@@ -1,11 +1,12 @@
 {
   "expo": {
-    "name": "HABITSTACKERS",
-    "slug": "habitstackers",
+    "name": "HABITSETTERS",
+    "slug": "habitsetters",
+    "owner": "jimbert12s-team",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "habitstackers",
+    "scheme": "habitsetters",
     "userInterfaceStyle": "light",
     "ios": {
       "icon": "./assets/expo.icon",
@@ -22,14 +23,42 @@
         }
       ],
       "expo-font",
-      "expo-sqlite"
+      "expo-sqlite",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "HABITSETTERS uses your photos so you can add a picture to a reflection."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
     },
     "platforms": [
-      "ios"
-    ]
+      "ios",
+      "web"
+    ],
+    "web": {
+      "bundler": "metro",
+      "output": "single"
+    },
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "614be1a7-05d2-414d-86cb-dd60e3abb5d5"
+      }
+    },
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/614be1a7-05d2-414d-86cb-dd60e3abb5d5"
+    },
+    "android": {}
   }
 }

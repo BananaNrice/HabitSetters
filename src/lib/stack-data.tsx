@@ -1,0 +1,89 @@
+// The stacks Coach Cher built, for the screens. Demo mode shows a sample month instead.
+import { createContext, use, useCallback, useEffect, useState, type PropsWithChildren } from 'react';
+
+import { loadIsCoach, loadMembershipEnded, loadStacks } from './remote';
+import { sampleMonth } from './sample-stack';
+import type { MonthStack, Task } from './stack';
+import { supabase } from './supabase';
+import { useToday } from './use-today';
+
+type Stacks = {
+  /** Every month the member can read, oldest first. */
+  all: MonthStack[];
+  /** This month's stack, or null when there isn't one the member can see yet. */
+  current: MonthStack | null;
+  loading: boolean;
+  /** True for Coach Cher's account. */
+  isCoach: boolean;
+  /** True when a membership existed and has run out. Never true for the coach. */
+  membershipEnded: boolean;
+  /** Loads the stacks again, after Cher saves a month. */
+  reload: () => Promise<void>;
+  findTask: (taskId: string) => Task | undefined;
+};
+
+const StacksContext = createContext<Stacks | null>(null);
+
+const remote = (userId: string | null): userId is string => Boolean(supabase && userId && userId !== 'demo');
+
+export function StackProvider({ userId, children }: PropsWithChildren<{ userId: string | null }>) {
+  const today = useToday();
+  const [loaded, setLoaded] = useState<{ userId: string; all: MonthStack[]; isCoach: boolean; ended: boolean } | null>(null);
+
+  async function fetchAll(id: string) {
+    if (!supabase) return { all: [], isCoach: false, ended: false };
+    const todayKey = new Date().toLocaleDateString('en-CA');
+    const [all, isCoach, ended] = await Promise.all([
+      loadStacks(supabase),
+      loadIsCoach(supabase, id).catch(() => false),
+      loadMembershipEnded(supabase, id, todayKey).catch(() => false),
+    ]);
+    return { all, isCoach, ended: ended && !isCoach };
+  }
+
+  useEffect(() => {
+    if (!supabase || !remote(userId)) return;
+    let cancelled = false;
+    fetchAll(userId)
+      .then((result) => !cancelled && setLoaded({ userId, ...result }))
+      .catch((error: unknown) => {
+        console.warn('Could not load stacks', error);
+        if (!cancelled) setLoaded({ userId, all: [], isCoach: false, ended: false });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [userId]);
+
+  const reload = useCallback(async () => {
+    if (!remote(userId)) return;
+    try {
+      setLoaded({ userId, ...(await fetchAll(userId)) });
+    } catch (error) {
+      console.warn('Could not refresh stacks', error);
+    }
+  }, [userId]);
+
+  const demo = !supabase;
+  const ready = demo || !remote(userId) || loaded?.userId === userId;
+  const all = demo ? [sampleMonth] : loaded && loaded.userId === userId ? loaded.all : [];
+  const month = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`;
+  const current = demo ? sampleMonth : (all.find((s) => s.month === month) ?? null);
+
+  const value: Stacks = {
+    all,
+    current,
+    loading: !ready,
+    isCoach: !demo && loaded?.userId === userId ? loaded.isCoach : false,
+    membershipEnded: !demo && loaded?.userId === userId ? loaded.ended : false,
+    reload,
+    findTask: (taskId) => all.flatMap((s) => s.tasks).find((t) => t.id === taskId),
+  };
+  return <StacksContext value={value}>{children}</StacksContext>;
+}
+
+export function useStacks() {
+  const stacks = use(StacksContext);
+  if (!stacks) throw new Error('useStacks must be used inside StackProvider');
+  return stacks;
+}

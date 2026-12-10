@@ -1,0 +1,116 @@
+import { router } from 'expo-router';
+import { Alert, StyleSheet, Text, View } from 'react-native';
+
+import { StatusScreen } from '@/components/status-screen';
+import { Colors, Fonts, Type } from '@/constants/theme';
+
+export function ErrorNotice({ onRetry }: { onRetry: () => void }) {
+  return (
+    <StatusScreen
+      label="Error"
+      badge="alert"
+      pills={[
+        { width: 150, left: 40, color: Colors.gold, rotate: -14 },
+        { width: 190, left: 12, color: Colors.white },
+        { width: 220, left: 0, color: Colors.ink },
+      ]}
+      title="that didn’t stack up."
+      body="Something went wrong on our side, and it’s not you. Try again, or head back to today."
+      primary={{ label: 'Try again', onPress: onRetry }}
+      secondary={{ label: 'Go to today', onPress: () => { onRetry(); router.replace('/'); } }}
+    />
+  );
+}
+
+export function SessionNotice({ onLogin }: { onLogin: () => void }) {
+  return (
+    <StatusScreen
+      label="Security"
+      badge="lock"
+      pills={[
+        { width: 160, left: -14, color: Colors.gold },
+        { width: 190, left: 12, color: Colors.white },
+        { width: 220, left: 0, color: Colors.ink },
+      ]}
+      title="please log in again."
+      body="For your security, you were logged out after a while away. Log in and you’ll be right back where you left off."
+      primary={{ label: 'Log in again', onPress: onLogin }}
+    />
+  );
+}
+
+/** Today's tasks as saved on the phone, with whether each is ticked. */
+export function OfflineNotice({ saved, onRetry, onOpenToday }: { saved: { title: string; when: string; done: boolean }[]; onRetry: () => void; onOpenToday: () => void }) {
+  return (
+    <StatusScreen
+      label="Offline"
+      badge="offline"
+      pills={[
+        { width: 120, left: 10, color: Colors.white, dashed: true },
+        { width: 160, left: -14, color: Colors.gold },
+        { width: 190, left: 12, color: Colors.white },
+        { width: 220, left: 0, color: Colors.ink },
+      ]}
+      title="you’re offline."
+      body="No connection right now. You can still tick off today’s stack, and it will sync when you’re back online."
+      extra={
+        saved.length > 0 ? (
+          <View style={styles.saved}>
+            <Text style={Type.label}>Saved on this phone</Text>
+            {saved.map((t) => (
+              <View key={t.title} style={styles.savedRow}>
+                <View style={[styles.dot, t.done ? { backgroundColor: Colors.ink } : { borderWidth: 1.5, borderColor: Colors.line }]} />
+                <Text style={Type.body}>{t.done ? `${t.title} · done` : `${t.title} · ${t.when}`}</Text>
+              </View>
+            ))}
+          </View>
+        ) : null
+      }
+      primary={{ label: 'Try again', onPress: onRetry }}
+      secondary={{ label: 'Open today’s stack', onPress: onOpenToday }}
+    />
+  );
+}
+
+export function MembershipEndedNotice({ stacks, days }: { stacks: number; days: number }) {
+  return (
+    <StatusScreen
+      label="Membership"
+      badge="clock"
+      pills={[
+        { width: 160, left: -14, color: Colors.butter },
+        { width: 190, left: 12, color: Colors.mist },
+        { width: 220, left: 0, color: Colors.mist },
+      ]}
+      title="your membership has ended."
+      body="Thank you for a year of stacking. Your reflections and progress are safe. Renew to keep building with the community."
+      extra={
+        stacks + days > 0 ? (
+          <View style={[styles.saved, styles.stats]}>
+            <Stat value={stacks} label="stacks completed" />
+            <Stat value={days} label="days stacked" />
+          </View>
+        ) : null
+      }
+      primary={{ label: 'Renew for $120 CAD', onPress: () => Alert.alert('Coming soon', 'Renewing in the app will be added with payments.') }}
+    />
+  );
+}
+
+function Stat({ value, label }: { value: number; label: string }) {
+  return (
+    <View style={styles.stat}>
+      <Text style={styles.statValue}>{value}</Text>
+      <Text style={Type.detail}>{label}</Text>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  saved: { marginTop: 20, marginHorizontal: 8, paddingVertical: 14, paddingHorizontal: 16, borderRadius: 22, backgroundColor: Colors.mist, gap: 10 },
+  savedRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  dot: { width: 10, height: 10, borderRadius: 5 },
+  stats: { flexDirection: 'row' },
+  stat: { flex: 1 },
+  statValue: { fontFamily: Fonts.section, fontSize: 20, lineHeight: 26, color: Colors.ink },
+});
