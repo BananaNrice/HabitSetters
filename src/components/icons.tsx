@@ -80,6 +80,7 @@ const shapes = {
       <Path d="M12 7v5l3 2" />
     </>
   ),
+  send: <Path d="M4 12l16-8-6 16-3-7z" />,
   lock: (
     <>
       <Rect x={5} y={11} width={14} height={9} rx={2} />
