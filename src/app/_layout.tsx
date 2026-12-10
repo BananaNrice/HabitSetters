@@ -91,6 +91,7 @@ function Navigator() {
         <Stack.Screen name="calendar" />
         <Stack.Screen name="edit-profile" />
         <Stack.Screen name="reminders" />
+        <Stack.Screen name="payment" />
       </Stack.Protected>
     </Stack>
   );

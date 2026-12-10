@@ -45,10 +45,10 @@ export default function Settings() {
       </Rise>
       <Rise index={2}>
         <Text accessibilityRole="header" style={styles.group}>Membership</Text>
-        <View style={styles.membership} accessible>
+        <PressableScale accessibilityRole="button" onPress={() => router.push('/payment')} style={styles.membership}>
           <Text style={[Type.title, styles.flex]}>Payment and membership</Text>
           <Text style={[Type.detail, { color: Colors.ink }]}>Coming soon</Text>
-        </View>
+        </PressableScale>
       </Rise>
       {isCoach ? (
         <PressableScale accessibilityRole="button" onPress={() => { setAdminView(true); router.replace('/admin-today'); }} style={styles.coach}>

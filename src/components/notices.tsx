@@ -1,6 +1,8 @@
 import { router } from 'expo-router';
-import { Alert, StyleSheet, Text, View } from 'react-native';
+import { useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
 
+import { JoinScreen } from '@/components/payment';
 import { StatusScreen } from '@/components/status-screen';
 import { Colors, Fonts, Type } from '@/constants/theme';
 
@@ -73,6 +75,8 @@ export function OfflineNotice({ saved, onRetry, onOpenToday }: { saved: { title:
 }
 
 export function MembershipEndedNotice({ stacks, days }: { stacks: number; days: number }) {
+  const [renewing, setRenewing] = useState(false);
+  if (renewing) return <JoinScreen onBack={() => setRenewing(false)} />;
   return (
     <StatusScreen
       label="Membership"
@@ -92,7 +96,7 @@ export function MembershipEndedNotice({ stacks, days }: { stacks: number; days: 
           </View>
         ) : null
       }
-      primary={{ label: 'Renew for $120 CAD', onPress: () => Alert.alert('Coming soon', 'Renewing in the app will be added with payments.') }}
+      primary={{ label: 'Renew for $120 CAD', onPress: () => setRenewing(true) }}
     />
   );
 }
