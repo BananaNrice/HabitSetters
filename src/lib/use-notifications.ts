@@ -1,0 +1,59 @@
+// Keeps this phone's notifications in step with the member: reminders rescheduled whenever
+// their times, check-ins or stack change, the push token saved, and a tap on a push opens chat.
+import { router } from 'expo-router';
+import * as Notifications from 'expo-notifications';
+import { useEffect } from 'react';
+import { Platform } from 'react-native';
+
+import { useAuth } from './auth';
+import { applyReminders, registerPushToken } from './notifications';
+import { planReminders } from './reminders';
+import { useStacks } from './stack-data';
+import { useMemberData } from './store';
+import { supabase } from './supabase';
+import { useViewMode } from './view-mode';
+
+export function useNotifications() {
+  const { user } = useAuth();
+  const { data } = useMemberData();
+  const { current, isCoach } = useStacks();
+  const { setAdminView } = useViewMode();
+  const userId = user?.id ?? null;
+
+  const savedKey = JSON.stringify(data.reminders);
+  const checkKey = data.checkIns.length;
+  const stackKey = current?.month ?? '';
+
+  // Reminders: the first time the member turns them on, this is also where the phone asks permission.
+  useEffect(() => {
+    if (!userId || isCoach) return;
+    const plan = planReminders({ saved: data.reminders, stack: current, checkIns: data.checkIns, now: new Date() });
+    applyReminders(plan, true).catch((error: unknown) => console.warn('Could not schedule reminders', error));
+    // The keys stand for the saved times, the check-ins and the month; the objects change every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [userId, isCoach, savedKey, checkKey, stackKey]);
+
+  useEffect(() => {
+    if (!supabase || !userId || userId === 'demo-user') return;
+    registerPushToken(supabase).catch((error: unknown) => console.warn('Could not save push token', error));
+  }, [userId]);
+
+  // A tap on an announcement or message opens the right page.
+  useEffect(() => {
+    if (Platform.OS === 'web') return;
+    const open = (kind: unknown, to: unknown) => {
+      if (kind === 'announcement') router.push('/community');
+      if (kind === 'message') {
+        if (to === 'coach') {
+          setAdminView(true);
+          router.push('/admin-messages');
+        } else router.push('/community');
+      }
+    };
+    const sub = Notifications.addNotificationResponseReceivedListener((response) => {
+      const info = response.notification.request.content.data;
+      open(info?.kind, info?.to);
+    });
+    return () => sub.remove();
+  }, [setAdminView]);
+}

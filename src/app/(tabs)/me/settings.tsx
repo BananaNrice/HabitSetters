@@ -1,18 +1,32 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { Rise } from '@/components/rise';
-import { Button, Detail, Footer, Heading, IconButton, Logo, Row, RowGroup, Screen } from '@/components/ui';
+import { Button, Detail, Footer, Heading, IconButton, Logo, Row, RowGroup, Screen, SwitchCard } from '@/components/ui';
 import { Colors, Type } from '@/constants/theme';
 import { PressableScale } from '@/components/pressable-scale';
 import { Icon } from '@/components/icons';
 import { useAuth } from '@/lib/auth';
+import { loadPrefs, savePrefs, type PushPrefs } from '@/lib/notifications';
+import { supabase } from '@/lib/supabase';
 import { useStacks } from '@/lib/stack-data';
 import { useViewMode } from '@/lib/view-mode';
 
 export default function Settings() {
-  const { signOut } = useAuth();
+  const { signOut, user } = useAuth();
+  const userId = user?.id;
+  const [prefs, setPrefs] = useState<PushPrefs | null>(null);
+  useEffect(() => {
+    if (!supabase || !userId || userId === 'demo-user') return;
+    loadPrefs(supabase, userId).then(setPrefs).catch(() => undefined);
+  }, [userId]);
+  function choose(next: PushPrefs) {
+    const before = prefs;
+    setPrefs(next);
+    if (supabase && userId) savePrefs(supabase, userId, next).catch(() => { setPrefs(before); setError('Could not save that. Check your connection.'); });
+  }
+
   const { isCoach } = useStacks();
   const { setAdminView } = useViewMode();
   const [error, setError] = useState('');
@@ -39,9 +53,14 @@ export default function Settings() {
       <Rise index={1}>
         <Text accessibilityRole="header" style={styles.group}>Notifications</Text>
         <RowGroup>
-          <Row label="Reminder times" onPress={() => router.push('/reminders')} />
-          <Row label="Announcements and messages" last />
+          <Row label="Reminder times" onPress={() => router.push('/reminders')} last />
         </RowGroup>
+        {prefs ? (
+          <View style={styles.switches}>
+            <SwitchCard title="Announcements" detail="A push when your coach posts to everyone." value={prefs.announcements} onChange={(on) => choose({ ...prefs, announcements: on })} />
+            <SwitchCard title="Individual messages" detail="A push when your coach messages you." value={prefs.messages} onChange={(on) => choose({ ...prefs, messages: on })} />
+          </View>
+        ) : null}
       </Rise>
       <Rise index={2}>
         <Text accessibilityRole="header" style={styles.group}>Membership</Text>
@@ -75,6 +94,7 @@ export default function Settings() {
 }
 
 const styles = StyleSheet.create({
+  switches: { gap: 8, marginTop: 8 },
   flex: { flex: 1 },
   head: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingTop: 4 },
   group: { ...Type.small, color: Colors.muted, marginTop: 14, marginBottom: 6, marginHorizontal: 8 },

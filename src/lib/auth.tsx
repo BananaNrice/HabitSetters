@@ -1,6 +1,7 @@
 import { createContext, use, useEffect, useRef, useState, type PropsWithChildren } from 'react';
 
 import { clearMemberData } from './store';
+import { forgetPushToken } from './notifications';
 import { deleteAllPhotos } from './photos';
 import { supabase } from './supabase';
 
@@ -118,6 +119,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
     async signOut() {
       if (demo) return endDemo();
       leaving.current = true;
+      await forgetPushToken(requireClient());
       const { error } = await requireClient().auth.signOut();
       if (error) throw error;
     },
