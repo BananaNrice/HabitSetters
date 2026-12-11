@@ -215,6 +215,8 @@ export function Feed({ coach }: { coach: boolean }) {
                 {coach && reports[p.id] ? <Text style={styles.flag}>Reported ×{reports[p.id]}</Text> : null}
               </View>
 
+              {p.sourceTitle ? <Text style={styles.source}>Shared reflection · {p.sourceTitle}</Text> : null}
+
               {p.replyTo && p.replyAuthor ? (
                 <View style={styles.quote}>
                   <Text style={styles.quoteWho}>{p.replyAuthor}</Text>
@@ -333,6 +335,7 @@ const styles = StyleSheet.create({
   avatarText: { fontFamily: Fonts.section, fontSize: 16, color: Colors.ink },
   who: { fontFamily: Fonts.strong, fontSize: 16, color: Colors.ink },
   flag: { overflow: 'hidden', backgroundColor: Colors.ink, color: Colors.white, fontFamily: Fonts.strong, fontSize: 12, paddingVertical: 4, paddingHorizontal: 10, borderRadius: 999 },
+  source: { alignSelf: 'flex-start', overflow: 'hidden', backgroundColor: Colors.gold, color: Colors.ink, fontFamily: Fonts.strong, fontSize: 12, letterSpacing: 0.5, paddingVertical: 4, paddingHorizontal: 10, borderRadius: 999 },
   quote: { borderLeftWidth: 4, borderLeftColor: Colors.gold, paddingLeft: 10, paddingVertical: 2, backgroundColor: Colors.white, borderRadius: 8 },
   quoteWho: { fontFamily: Fonts.strong, fontSize: 13, color: Colors.ink },
   body: { fontFamily: Fonts.body, fontSize: 16, lineHeight: 24, color: Colors.ink },

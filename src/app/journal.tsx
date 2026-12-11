@@ -10,6 +10,7 @@ import { Button, Footer, Screen, SwitchCard, Title, TopBar } from '@/components/
 import { Colors, Fonts, Type } from '@/constants/theme';
 import { useAuth } from '@/lib/auth';
 import { findEntry, saveEntry, setDone } from '@/lib/member-data';
+import { shareReflection, unshareReflection } from '@/lib/share-reflection';
 import { MAX_PHOTOS, pickPhotos, uploadPhoto, usePhotoUrls, type PickedPhoto } from '@/lib/photos';
 import { useStacks } from '@/lib/stack-data';
 import { useMemberData } from '@/lib/store';
@@ -57,10 +58,18 @@ export default function Reflection() {
         if (item.path) photos.push(item.path);
         else if (item.picked && supabase && user) photos.push(await uploadPhoto(supabase, user.id, item.picked));
       }
+      // Sharing posts it to the feed, so it needs the network. Do it before saving so the two never disagree.
+      if (supabase && user && user.id !== 'demo') {
+        if (shared && (text.trim() || photos.length > 0)) {
+          await shareReflection(supabase, user.id, { taskId, day, title: task?.title ?? 'Reflection', text, photos });
+        } else if (existing?.shared || shared) {
+          await unshareReflection(supabase, taskId, day);
+        }
+      }
       update((d) => saveEntry(d, { taskId, day, text: text.trim(), shared, photos }));
       router.back();
     } catch {
-      setProblem('We could not upload your photos. Check your connection and try again.');
+      setProblem('That did not save. Check your connection and try again.');
       setSaving(false);
     }
   }
@@ -71,12 +80,18 @@ export default function Reflection() {
   }
 
   function remove() {
-    Alert.alert('Delete this reflection?', 'Its words and photos are removed, including from the community if you shared it. Your check-in stays.', [
+    Alert.alert('Delete this reflection?', 'Its words and photos are removed, including from the feed if you shared it. Your check-in stays.', [
       { text: 'Keep it', style: 'cancel' },
       {
         text: 'Delete',
         style: 'destructive',
-        onPress: () => {
+        onPress: async () => {
+          try {
+            if (supabase && user && user.id !== 'demo' && existing?.shared) await unshareReflection(supabase, taskId, day);
+          } catch {
+            setProblem('That did not delete. Check your connection and try again.');
+            return;
+          }
           update((d) => saveEntry(d, { taskId, day, text: '', shared: false, photos: [] }));
           router.back();
         },
@@ -135,8 +150,8 @@ export default function Reflection() {
 
       <Rise index={2} style={styles.who}>
         <SwitchCard
-          title="Share with the community"
-          detail={shared ? 'Members can see it with your name.' : data.coachCanReadJournal ? 'Private to you and Coach Cher.' : 'Private to you.'}
+          title="Share on the feed"
+          detail={shared ? 'Posts to the feed with your name.' : data.coachCanReadJournal ? 'Private to you and Coach Cher.' : 'Private to you.'}
           value={shared}
           onChange={setShared}
         />

@@ -21,6 +21,8 @@ export type FeedPost = {
   replyAuthor: string | null;
   photos: string[];
   link: LinkPreview | null;
+  /** Set when the post is a shared reflection: the task it was written for. */
+  sourceTitle: string | null;
   createdAt: string;
 };
 /** Emoji -> who reacted. */
@@ -34,7 +36,7 @@ function ok<T>(result: { data: T | null; error: { message: string } | null }): T
 type Row = {
   id: string; author_id: string; author_name: string; author_is_coach: boolean; body: string;
   reply_to: string | null; reply_body: string | null; reply_author: string | null; photos: string[];
-  link_url: string | null; link_title: string | null; link_image: string | null; link_site: string | null; created_at: string;
+  link_url: string | null; link_title: string | null; link_image: string | null; link_site: string | null; source_title: string | null; created_at: string;
 };
 
 /** Newest first. */
@@ -51,6 +53,7 @@ export async function loadFeed(client: SupabaseClient): Promise<FeedPost[]> {
     replyAuthor: r.reply_author,
     photos: r.photos ?? [],
     link: r.link_url ? { url: r.link_url, title: r.link_title, image: r.link_image, site: r.link_site } : null,
+    sourceTitle: r.source_title,
     createdAt: r.created_at,
   }));
 }
