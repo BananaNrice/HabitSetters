@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { dayKey, dayState, emptyMemberData, isDone, parseMemberData, saveEntry, setDone, shownName, initials } from '../src/lib/member-data';
+import { firstUrl, meta } from '../src/lib/link-preview';
 import { sampleStack } from '../src/lib/sample-stack';
 import { nextTime, planReminders, reminderTimes } from '../src/lib/reminders';
 import { countStackedDays, isReflectDay } from '../src/lib/stack';
@@ -250,4 +251,13 @@ test('reminders: skipped once done, off when nothing saved, none on reflect days
   assert.equal(planReminders({ saved, stack, checkIns: inner, now: morning, days: 1 }).length, 1);
   assert.equal(planReminders({ saved, stack, checkIns: [], now: new Date(2026, 11, 26, 6, 0), days: 3 }).length, 0);
   assert.equal(planReminders({ saved, stack, checkIns: [], now: new Date(2026, 11, 3, 12, 0), days: 1 }).length, 1);
+});
+
+test('feed links: first https link is found, and page details are read', () => {
+  assert.equal(firstUrl('look at https://example.com/a?b=1, so good'), 'https://example.com/a?b=1');
+  assert.equal(firstUrl('http://insecure.com and nothing else'), null);
+  const html = '<meta property="og:title" content="Gratitude &amp; growth"><meta name="og:image" content=\'https://x.com/i.jpg\'>';
+  assert.equal(meta(html, 'og:title'), 'Gratitude & growth');
+  assert.equal(meta(html, 'og:image'), 'https://x.com/i.jpg');
+  assert.equal(meta(html, 'og:site_name'), null);
 });

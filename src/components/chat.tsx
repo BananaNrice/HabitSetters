@@ -15,11 +15,12 @@ import { useToday } from '@/lib/use-today';
 import { useViewMode } from '@/lib/view-mode';
 
 import { AdminHeader } from './admin-ui';
+import { Feed } from './feed';
 import { Icon } from './icons';
 import { PressableScale } from './pressable-scale';
 import { Heading, Logo } from './ui';
 
-type Tab = 'announcements' | 'individual';
+type Tab = 'announcements' | 'feed' | 'individual';
 type Chatter = { memberId: string; name: string };
 
 const day = (iso: string) => new Date(iso).toLocaleDateString('en-CA');
@@ -116,14 +117,14 @@ export function Chat({ coach }: { coach: boolean }) {
           {coach ? <Heading style={styles.coachTitle}>chat.</Heading> : null}
 
           <View style={styles.segment} accessibilityRole="tablist">
-            {(['announcements', 'individual'] as const).map((id) => (
+            {(['announcements', 'feed', 'individual'] as const).map((id) => (
               <PressableScale
                 key={id}
                 accessibilityRole="tab"
                 accessibilityState={{ selected: tab === id }}
                 onPress={() => setTab(id)}
                 style={[styles.segmentItem, tab === id && { backgroundColor: Colors.ink }]}>
-                <Text style={[styles.segmentText, tab === id && { color: Colors.white }]}>{id === 'announcements' ? 'Announcements' : 'Individual'}</Text>
+                <Text style={[styles.segmentText, tab === id && { color: Colors.white }]}>{id === 'announcements' ? 'Announcements' : id === 'feed' ? 'Feed' : 'Individual'}</Text>
               </PressableScale>
             ))}
           </View>
@@ -149,6 +150,10 @@ export function Chat({ coach }: { coach: boolean }) {
             </View>
           ) : null}
 
+          {tab === 'feed' ? (
+            <Feed coach={coach} />
+          ) : (
+            <>
           <ScrollView
             ref={(node) => {
               scroller.current = node;
@@ -231,6 +236,8 @@ export function Chat({ coach }: { coach: boolean }) {
               <Text style={styles.noteText}>Only your coach can post announcements</Text>
             </View>
           ) : null}
+            </>
+          )}
         </View>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -274,7 +281,7 @@ const styles = StyleSheet.create({
   coachTitle: { paddingHorizontal: 8, paddingTop: 16 },
   segment: { flexDirection: 'row', gap: 4, padding: 4, borderRadius: 28, backgroundColor: Colors.pill, marginTop: 16, marginBottom: 14 },
   segmentItem: { flex: 1, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-  segmentText: { fontFamily: Fonts.strong, fontSize: 16, color: Colors.ink },
+  segmentText: { fontFamily: Fonts.strong, fontSize: 14, color: Colors.ink },
   people: { flexGrow: 0, borderBottomWidth: 1, borderBottomColor: Colors.hairline, paddingBottom: 12 },
   peopleRow: { flexDirection: 'row', gap: 10, paddingHorizontal: 4 },
   person: { width: 68, alignItems: 'center', gap: 6 },
