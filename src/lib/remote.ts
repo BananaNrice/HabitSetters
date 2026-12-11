@@ -177,15 +177,16 @@ export async function applyOps(client: SupabaseClient, userId: string, ops: Op[]
   }
 }
 
-/** True when the member had a membership that has now run out. A member who never had one is not "ended". */
-export async function loadMembershipEnded(client: SupabaseClient, userId: string, today: string): Promise<boolean> {
+/** 'none' when the member has no membership row, 'ended' when it has run out, otherwise 'active'. */
+export async function loadMembershipState(client: SupabaseClient, userId: string, today: string): Promise<'none' | 'ended' | 'active'> {
   const row = ok(await client.from('memberships').select('ends_on').eq('user_id', userId).maybeSingle()) as { ends_on: string } | null;
-  return Boolean(row && row.ends_on < today);
+  if (!row) return 'none';
+  return row.ends_on < today ? 'ended' : 'active';
 }
 
 /** Admin only. One member's profile, support choices, check-ins and the newest reflection the admin is allowed to read. */
 export async function loadAdminMember(client: SupabaseClient, memberId: string) {
-  const [profile, membership, consents, checkIns, entry] = await Promise.all([
+  const [profile, membership, consents, checkIns, entry, monthly] = await Promise.all([
     client.from('profiles').select('display_name, why, support_style, date_of_birth, created_at').eq('id', memberId).single(),
     client.from('memberships').select('starts_on').eq('user_id', memberId).maybeSingle(),
     client
@@ -197,6 +198,7 @@ export async function loadAdminMember(client: SupabaseClient, memberId: string) 
     client.from('check_ins').select('task_id, day').eq('user_id', memberId),
     // The database only returns reflections the admin may read: shared ones, or all if the member opted in.
     client.from('journal_entries').select('body, day, shared_with_community').eq('user_id', memberId).neq('body', '').order('day', { ascending: false }).limit(1),
+    client.from('monthly_checkins').select('month, overall, effort, reminders, note').eq('user_id', memberId).order('month', { ascending: false }).limit(1),
   ]);
   const events = (ok(consents) ?? []) as { kind: string; granted: boolean }[];
   const latest = (kind: string) => Boolean(events.find((e) => e.kind === kind)?.granted);
@@ -206,6 +208,7 @@ export async function loadAdminMember(client: SupabaseClient, memberId: string) 
     birthdayShared: latest('birthday'),
     journalShared: latest('coach_journal'),
     checkIns: ((ok(checkIns) ?? []) as { task_id: string; day: string }[]).map((c) => ({ taskId: c.task_id, day: c.day })),
+    monthly: ((ok(monthly) ?? []) as { month: string; overall: number; effort: string; reminders: string; note: string }[])[0] ?? null,
     entry: ((ok(entry) ?? []) as { body: string; day: string; shared_with_community: boolean }[])[0] ?? null,
   };
 }

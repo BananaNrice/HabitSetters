@@ -1,12 +1,15 @@
-import { router } from 'expo-router';
-import { StyleSheet, Text, View } from 'react-native';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { Alert, StyleSheet, Text, View } from 'react-native';
 
 import { Icon, type IconName } from '@/components/icons';
 import { PressableScale } from '@/components/pressable-scale';
 import { Rise } from '@/components/rise';
 import { Heading, Logo, Screen } from '@/components/ui';
 import { Colors, Fonts, Type } from '@/constants/theme';
+import { loadPosts, openLink, openPdf, type Post } from '@/lib/posts';
 import { useStacks } from '@/lib/stack-data';
+import { supabase } from '@/lib/supabase';
 import { useToday } from '@/lib/use-today';
 import { useDisplayName } from '@/lib/use-display-name';
 
@@ -17,16 +20,42 @@ const SLABS = [
   { width: 104, shift: 0, color: Colors.white },
 ];
 
-const RESOURCES: { icon: IconName; title: string; kind: string }[] = [
-  { icon: 'play', title: 'Welcome to this month’s stack', kind: 'Video' },
-  { icon: 'document', title: 'Worksheet: your habit plan', kind: 'PDF' },
-];
+type Resource = { key: string; icon: IconName; title: string; kind: string; open: () => void };
+
+const short = (iso: string) => new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+
+/** One row per video or file; a post with only a message is a single row that shows its message. */
+function resourcesFrom(posts: Post[], showMessage: (post: Post) => void): Resource[] {
+  const failed = () => Alert.alert('Could not open that', 'Check your connection and try again.');
+  return posts.flatMap((p) => {
+    const when = short(p.createdAt);
+    const rows: Resource[] = [];
+    if (p.videoUrl) {
+      const url = p.videoUrl;
+      rows.push({ key: `${p.id}-v`, icon: 'play', title: p.title, kind: `Video · ${when}`, open: () => openLink(url).catch(failed) });
+    }
+    if (p.filePath && supabase) {
+      const path = p.filePath;
+      rows.push({ key: `${p.id}-f`, icon: 'document', title: p.videoUrl ? (p.fileName ?? p.title) : p.title, kind: `PDF · ${when}`, open: () => openPdf(supabase!, path).catch(failed) });
+    }
+    if (rows.length === 0) rows.push({ key: p.id, icon: 'document', title: p.title, kind: `Message · ${when}`, open: () => showMessage(p) });
+    return rows;
+  });
+}
 
 export default function Stack() {
   const name = useDisplayName();
   const { current: stack } = useStacks();
   const month = useToday().toLocaleString('en-CA', { month: 'long' }).toLowerCase();
   const practise = () => router.navigate('/');
+  const [posts, setPosts] = useState<Post[] | null>(null);
+  useFocusEffect(
+    useCallback(() => {
+      if (!supabase) return;
+      loadPosts(supabase).then(setPosts).catch(() => undefined);
+    }, []),
+  );
+  const resources = resourcesFrom(posts ?? [], (p) => Alert.alert(p.title, p.body || undefined));
 
   return (
     <Screen>
@@ -61,16 +90,19 @@ export default function Stack() {
 
         <Rise index={2} style={styles.resources}>
           <Text accessibilityRole="header" style={[Type.small, styles.resourcesTitle]}>Resources</Text>
-          {RESOURCES.map((r, i) => (
-            <View key={r.title} style={[styles.row, i > 0 && styles.divider]}>
+          {resources.length === 0 ? (
+            <Text style={[Type.detail, styles.row]}>{posts ? 'Nothing here yet. Your coach will add videos and worksheets.' : 'Loading…'}</Text>
+          ) : null}
+          {resources.map((r, i) => (
+            <PressableScale key={r.key} accessibilityRole="button" accessibilityLabel={`${r.title}, ${r.kind}`} onPress={r.open} style={[styles.row, i > 0 && styles.divider]}>
               <View style={[styles.round, i === 0 && { backgroundColor: Colors.ink }]}>
                 <Icon name={r.icon} size={18} color={i === 0 ? Colors.white : Colors.ink} />
               </View>
               <View style={styles.flex}>
                 <Text style={Type.title}>{r.title}</Text>
-                <Text style={Type.detail}>{r.kind} · Coming soon</Text>
+                <Text style={Type.detail}>{r.kind}</Text>
               </View>
-            </View>
+            </PressableScale>
           ))}
         </Rise>
       </View>

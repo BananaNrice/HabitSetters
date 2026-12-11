@@ -1,6 +1,7 @@
 import { createContext, use, useEffect, useRef, useState, type PropsWithChildren } from 'react';
 
 import { clearMemberData } from './store';
+import { forgetPushToken } from './notifications';
 import { deleteAllPhotos } from './photos';
 import { supabase } from './supabase';
 
@@ -24,6 +25,8 @@ type Auth = {
   /** True when the session ended without the member logging out. */
   expired: boolean;
   clearExpired: () => void;
+  /** Emails a link to choose a new password. Says nothing about whether the email has an account. */
+  resetPassword: (email: string) => Promise<void>;
   signOut: () => Promise<void>;
   changePassword: (password: string) => Promise<void>;
   deleteAccount: () => Promise<void>;
@@ -115,9 +118,15 @@ export function AuthProvider({ children }: PropsWithChildren) {
       if (error) throw error;
       return !data.session;
     },
+    async resetPassword(email) {
+      if (demo) return;
+      const { error } = await requireClient().auth.resetPasswordForEmail(email.trim());
+      if (error) throw error;
+    },
     async signOut() {
       if (demo) return endDemo();
       leaving.current = true;
+      await forgetPushToken(requireClient());
       const { error } = await requireClient().auth.signOut();
       if (error) throw error;
     },

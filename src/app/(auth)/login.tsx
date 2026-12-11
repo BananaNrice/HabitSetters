@@ -41,6 +41,9 @@ export default function Login() {
       <Footer>
         <Button label="Log in" onPress={submit} loading={busy} disabled={left > 0} />
         <Text style={styles.hint}>{left ? `${left} ${left === 1 ? 'field' : 'fields'} left to complete` : 'All set. Tap to log in.'}</Text>
+        <Text accessibilityRole="link" style={[Type.small, styles.forgot]} onPress={() => router.push('/forgot')}>
+          Forgot your password?
+        </Text>
         <Text style={styles.switch}>
           New here? <Text accessibilityRole="link" style={Type.small} onPress={() => router.replace('/signup')}>Sign up</Text>
         </Text>
@@ -52,5 +55,6 @@ export default function Login() {
 const styles = StyleSheet.create({
   form: { marginTop: 24, paddingHorizontal: 8, gap: 16 },
   hint: { ...Type.detail, textAlign: 'center', lineHeight: 44 },
+  forgot: { textAlign: 'center', minHeight: 44, textAlignVertical: 'center' },
   switch: { ...Type.detail, textAlign: 'center', color: Colors.muted },
 });

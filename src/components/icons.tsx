@@ -81,6 +81,8 @@ const shapes = {
     </>
   ),
   send: <Path d="M4 12l16-8-6 16-3-7z" />,
+  edit: <Path d="M4 20l1-4L16 5l3 3L8 19zM14 7l3 3" />,
+  trash: <Path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13" />,
   lock: (
     <>
       <Rect x={5} y={11} width={14} height={9} rx={2} />

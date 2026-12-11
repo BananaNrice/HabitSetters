@@ -2,6 +2,7 @@ import { router, Tabs, useSegments } from 'expo-router';
 import { useEffect } from 'react';
 
 import { NavBar } from '@/components/nav-bar';
+import { useNotifications } from '@/lib/use-notifications';
 import { useViewMode } from '@/lib/view-mode';
 
 const ADMIN_PAGES = ['admin-today', 'admin-build', 'admin-content', 'admin-messages', 'admin-member'];
@@ -10,6 +11,7 @@ export default function TabsLayout() {
   const { adminView } = useViewMode();
   const segments: string[] = useSegments();
   const page = segments[1] ?? 'index';
+  useNotifications();
 
   // Keep each view on its own pages: switching views, or opening the app in the admin view, lands on the right one.
   useEffect(() => {

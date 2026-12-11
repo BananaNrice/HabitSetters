@@ -6,7 +6,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 
-import { ErrorNotice, MembershipEndedNotice, OfflineNotice, SessionNotice } from '@/components/notices';
+import { ErrorNotice, MembershipEndedNotice, NoMembershipNotice, OfflineNotice, SessionNotice } from '@/components/notices';
 import { AuthProvider, useAuth } from '@/lib/auth';
 import { useOfflineAtStart } from '@/lib/offline';
 import { totalStackedDays } from '@/lib/stack';
@@ -45,9 +45,9 @@ function MemberData() {
 }
 
 function Navigator() {
-  const { user, loading, expired, clearExpired } = useAuth();
+  const { user, loading, expired, clearExpired, signOut } = useAuth();
   const { data, loading: dataLoading } = useMemberData();
-  const { all, current, loading: stacksLoading, membershipEnded } = useStacks();
+  const { all, current, loading: stacksLoading, membershipEnded, noMembership } = useStacks();
   const { offline, retry, carryOn } = useOfflineAtStart();
   const [fontsLoaded, fontError] = useFonts({
     Inter_400Regular,
@@ -77,6 +77,10 @@ function Navigator() {
     return <MembershipEndedNotice stacks={all.length} days={totalStackedDays(all, data.checkIns)} />;
   }
 
+  if (user && data.onboarded && noMembership) {
+    return <NoMembershipNotice onSignOut={() => void signOut().catch(() => undefined)} />;
+  }
+
   return (
     <Stack screenOptions={{ headerShown: false, animation: 'fade' }}>
       <Stack.Protected guard={!user}>
@@ -91,6 +95,10 @@ function Navigator() {
         <Stack.Screen name="calendar" />
         <Stack.Screen name="edit-profile" />
         <Stack.Screen name="reminders" />
+        <Stack.Screen name="payment" />
+        <Stack.Screen name="reflect-questions" />
+        <Stack.Screen name="check-in" />
+        <Stack.Screen name="next-stack" />
       </Stack.Protected>
     </Stack>
   );

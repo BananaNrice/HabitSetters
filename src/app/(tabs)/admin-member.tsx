@@ -11,6 +11,9 @@ import { supabase } from '@/lib/supabase';
 import { memberStats } from '@/lib/sync';
 import { useToday } from '@/lib/use-today';
 
+const EFFORT: Record<string, string> = { easy: 'easy', ok: 'some days', hard: 'hard' };
+const HELPED: Record<string, string> = { yes: 'yes', some: 'somewhat', no: 'not really' };
+
 type Loaded = Awaited<ReturnType<typeof loadAdminMember>>;
 
 const short = (iso: string) => new Date(`${iso.slice(0, 10)}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
@@ -86,6 +89,16 @@ export default function AdminMember() {
               <View style={styles.chips}>
                 <Text style={[styles.chip, styles.chipOn]}>{style}</Text>
               </View>
+            </View>
+          ) : null}
+
+          {loaded?.monthly ? (
+            <View style={styles.entry}>
+              <Text style={Type.label}>Monthly check-in · {loaded.monthly.month}</Text>
+              <Text style={Type.body}>
+                Overall {loaded.monthly.overall} of 5. Consistency: {EFFORT[loaded.monthly.effort] ?? loaded.monthly.effort}. Reminders helped: {HELPED[loaded.monthly.reminders] ?? loaded.monthly.reminders}.
+              </Text>
+              {loaded.monthly.note ? <Text style={Type.body}>“{loaded.monthly.note}”</Text> : null}
             </View>
           ) : null}
 

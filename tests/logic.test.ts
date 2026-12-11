@@ -3,7 +3,7 @@ import { test } from 'node:test';
 
 import { dayKey, dayState, emptyMemberData, isDone, parseMemberData, saveEntry, setDone, shownName, initials } from '../src/lib/member-data';
 import { sampleStack } from '../src/lib/sample-stack';
-import { nextTime, reminderTimes } from '../src/lib/reminders';
+import { nextTime, planReminders, reminderTimes } from '../src/lib/reminders';
 import { countStackedDays, isReflectDay } from '../src/lib/stack';
 import { checkDob, checkPassword, dobToIso, formatDob } from '../src/lib/validation';
 
@@ -238,4 +238,16 @@ test('member stats for the admin are totals, never streaks', () => {
   ];
   assert.deepEqual(memberStats([stack], checks, '2026-12'), { total: 2, month: 2, inner: 3, outer: 2 });
   assert.deepEqual(memberStats([], checks, '2026-12'), { total: 0, month: 0, inner: 0, outer: 0 });
+});
+
+test('reminders: skipped once done, off when nothing saved, none on reflect days', () => {
+  const stack = { month: '2026-12', topic: '', innerHeading: '', outerHeading: '', tasks: sampleStack };
+  const saved = { morning: '07:30', action: '11:00', evening: '21:00' };
+  const morning = new Date(2026, 11, 3, 6, 0);
+  assert.equal(planReminders({ saved: {}, stack, checkIns: [], now: morning }).length, 0);
+  assert.equal(planReminders({ saved, stack, checkIns: [], now: morning, days: 1 }).length, 3);
+  const inner = sampleStack.filter((t) => t.side === 'inner').map((t) => ({ taskId: t.id, day: '2026-12-03' }));
+  assert.equal(planReminders({ saved, stack, checkIns: inner, now: morning, days: 1 }).length, 1);
+  assert.equal(planReminders({ saved, stack, checkIns: [], now: new Date(2026, 11, 26, 6, 0), days: 3 }).length, 0);
+  assert.equal(planReminders({ saved, stack, checkIns: [], now: new Date(2026, 11, 3, 12, 0), days: 1 }).length, 1);
 });
