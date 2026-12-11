@@ -177,10 +177,11 @@ export async function applyOps(client: SupabaseClient, userId: string, ops: Op[]
   }
 }
 
-/** True when the member had a membership that has now run out. A member who never had one is not "ended". */
-export async function loadMembershipEnded(client: SupabaseClient, userId: string, today: string): Promise<boolean> {
+/** 'none' when the member has no membership row, 'ended' when it has run out, otherwise 'active'. */
+export async function loadMembershipState(client: SupabaseClient, userId: string, today: string): Promise<'none' | 'ended' | 'active'> {
   const row = ok(await client.from('memberships').select('ends_on').eq('user_id', userId).maybeSingle()) as { ends_on: string } | null;
-  return Boolean(row && row.ends_on < today);
+  if (!row) return 'none';
+  return row.ends_on < today ? 'ended' : 'active';
 }
 
 /** Admin only. One member's profile, support choices, check-ins and the newest reflection the admin is allowed to read. */

@@ -1,7 +1,7 @@
 // The stacks Coach Cher built, for the screens. Demo mode shows a sample month instead.
 import { createContext, use, useCallback, useEffect, useState, type PropsWithChildren } from 'react';
 
-import { loadIsCoach, loadMembershipEnded, loadStacks } from './remote';
+import { loadIsCoach, loadMembershipState, loadStacks } from './remote';
 import { sampleMonth } from './sample-stack';
 import type { MonthStack, Task } from './stack';
 import { supabase } from './supabase';
@@ -17,6 +17,8 @@ type Stacks = {
   isCoach: boolean;
   /** True when a membership existed and has run out. Never true for the coach. */
   membershipEnded: boolean;
+  /** True when the member has never had a membership (and is not a coach). */
+  noMembership: boolean;
   /** Loads the stacks again, after Cher saves a month. */
   reload: () => Promise<void>;
   findTask: (taskId: string) => Task | undefined;
@@ -28,17 +30,17 @@ const remote = (userId: string | null): userId is string => Boolean(supabase && 
 
 export function StackProvider({ userId, children }: PropsWithChildren<{ userId: string | null }>) {
   const today = useToday();
-  const [loaded, setLoaded] = useState<{ userId: string; all: MonthStack[]; isCoach: boolean; ended: boolean } | null>(null);
+  const [loaded, setLoaded] = useState<{ userId: string; all: MonthStack[]; isCoach: boolean; ended: boolean; none: boolean } | null>(null);
 
   async function fetchAll(id: string) {
-    if (!supabase) return { all: [], isCoach: false, ended: false };
+    if (!supabase) return { all: [], isCoach: false, ended: false, none: false };
     const todayKey = new Date().toLocaleDateString('en-CA');
-    const [all, isCoach, ended] = await Promise.all([
+    const [all, isCoach, state] = await Promise.all([
       loadStacks(supabase),
       loadIsCoach(supabase, id).catch(() => false),
-      loadMembershipEnded(supabase, id, todayKey).catch(() => false),
+      loadMembershipState(supabase, id, todayKey).catch(() => 'active' as const),
     ]);
-    return { all, isCoach, ended: ended && !isCoach };
+    return { all, isCoach, ended: state === 'ended' && !isCoach, none: state === 'none' && !isCoach };
   }
 
   useEffect(() => {
@@ -48,7 +50,7 @@ export function StackProvider({ userId, children }: PropsWithChildren<{ userId: 
       .then((result) => !cancelled && setLoaded({ userId, ...result }))
       .catch((error: unknown) => {
         console.warn('Could not load stacks', error);
-        if (!cancelled) setLoaded({ userId, all: [], isCoach: false, ended: false });
+        if (!cancelled) setLoaded({ userId, all: [], isCoach: false, ended: false, none: false });
       });
     return () => {
       cancelled = true;
@@ -76,6 +78,7 @@ export function StackProvider({ userId, children }: PropsWithChildren<{ userId: 
     loading: !ready,
     isCoach: !demo && loaded?.userId === userId ? loaded.isCoach : false,
     membershipEnded: !demo && loaded?.userId === userId ? loaded.ended : false,
+    noMembership: !demo && loaded?.userId === userId ? loaded.none : false,
     reload,
     findTask: (taskId) => all.flatMap((s) => s.tasks).find((t) => t.id === taskId),
   };

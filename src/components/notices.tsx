@@ -101,6 +101,26 @@ export function MembershipEndedNotice({ stacks, days }: { stacks: number; days: 
   );
 }
 
+export function NoMembershipNotice({ onSignOut }: { onSignOut: () => void }) {
+  const [joining, setJoining] = useState(false);
+  if (joining) return <JoinScreen onBack={() => setJoining(false)} />;
+  return (
+    <StatusScreen
+      label="Membership"
+      badge="lock"
+      pills={[
+        { width: 160, left: -14, color: Colors.butter, dashed: true },
+        { width: 190, left: 12, color: Colors.mist, dashed: true },
+        { width: 220, left: 0, color: Colors.mist },
+      ]}
+      title="join the stack."
+      body="Your account is ready, but you don’t have a membership yet. Join to see your daily stack and be part of the community. If you were already a member, tell your coach which email you used."
+      primary={{ label: 'See membership', onPress: () => setJoining(true) }}
+      secondary={{ label: 'Log out', onPress: onSignOut }}
+    />
+  );
+}
+
 function Stat({ value, label }: { value: number; label: string }) {
   return (
     <View style={styles.stat}>
