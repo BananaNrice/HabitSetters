@@ -9,6 +9,7 @@ import { PressableScale } from '@/components/pressable-scale';
 import { Rise } from '@/components/rise';
 import { Body, Button, Screen, Section, Title } from '@/components/ui';
 import { Colors, Type } from '@/constants/theme';
+import { loadAnnouncements, postAnnouncement, type Announcement } from '@/lib/chat';
 import { checkVideoUrl, deletePost, loadPosts, pickPdf, pickVideo, savePost, type PickedFile, type PickedVideo, type Post } from '@/lib/posts';
 import { supabase } from '@/lib/supabase';
 import { useDisplayName } from '@/lib/use-display-name';
@@ -32,11 +33,17 @@ export default function AdminContent() {
   const [dropClip, setDropClip] = useState(false);
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState('');
+  const [note, setNote] = useState('');
+  const [notes, setNotes] = useState<Announcement[]>([]);
+  const [noting, setNoting] = useState(false);
+  const [noteProblem, setNoteProblem] = useState('');
 
   const refresh = useCallback(async () => {
     if (!supabase) return;
     try {
-      setPosts(await loadPosts(supabase));
+      const [found, announced] = await Promise.all([loadPosts(supabase), loadAnnouncements(supabase)]);
+      setPosts(found);
+      setNotes(announced.slice(0, 3));
     } catch {
       setProblem('Could not load your posts. Check your connection.');
     }
@@ -46,6 +53,21 @@ export default function AdminContent() {
       refresh();
     }, [refresh]),
   );
+
+  async function announce() {
+    if (!supabase || !note.trim() || noting) return;
+    setNoting(true);
+    try {
+      await postAnnouncement(supabase, note.trim());
+      setNote('');
+      setNoteProblem('');
+      await refresh();
+    } catch {
+      setNoteProblem('That did not send. Check your connection and try again.');
+    } finally {
+      setNoting(false);
+    }
+  }
 
   function reset() {
     setEditing(null);
@@ -141,9 +163,24 @@ export default function AdminContent() {
   return (
     <Screen>
       <AdminHeader name={name} onMemberView={() => setAdminView(false)} />
-      <Title title={editing ? 'edit post.' : 'new post.'} />
-
+      <Title title="announcement.">Members see it behind the bell on Today, and get a push notification.</Title>
       <Rise index={0} style={styles.form}>
+        <Field label="Announcement" placeholder="Write a note to all members" value={note} onChangeText={setNote} multiline maxLength={5000} />
+        {noteProblem ? <Text accessibilityRole="alert" style={[Type.detail, { color: Colors.error }]}>{noteProblem}</Text> : null}
+        <Button label="Send announcement" onPress={announce} disabled={!note.trim()} loading={noting} />
+        {notes.map((n) => (
+          <View key={n.id} style={styles.sent}>
+            <Text style={Type.label}>Sent {short(n.createdAt)}</Text>
+            <Text numberOfLines={3} style={Type.body}>{n.body}</Text>
+          </View>
+        ))}
+      </Rise>
+
+      <View style={{ marginTop: 28 }}>
+        <Title title={editing ? 'edit post.' : 'new post.'} />
+      </View>
+
+      <Rise index={1} style={styles.form}>
         <Field label="Post title" placeholder="For example: Week 2 check-in" value={title} onChangeText={setTitle} maxLength={120} />
         <Field label="Message" placeholder="Write to your members" value={body} onChangeText={setBody} multiline maxLength={5000} />
         {showVideo ? (
@@ -201,7 +238,7 @@ export default function AdminContent() {
         {editing ? <Button label="Cancel" variant="text" onPress={reset} /> : null}
       </Rise>
 
-      <Rise index={1} style={{ marginTop: 28 }}>
+      <Rise index={2} style={{ marginTop: 28 }}>
         <Section>Published</Section>
         {posts && posts.length === 0 ? <Body style={{ marginTop: 8 }}>Nothing posted yet.</Body> : null}
         {(posts ?? []).map((p, i) => (
@@ -228,6 +265,7 @@ const styles = StyleSheet.create({
   form: { marginTop: 18, gap: 14 },
   chips: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
   fileRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48, paddingHorizontal: 16, borderRadius: 20, backgroundColor: Colors.mist },
+  sent: { gap: 4, paddingVertical: 12, paddingHorizontal: 16, borderRadius: 20, backgroundColor: Colors.mist },
   item: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 12 },
   divider: { borderTopWidth: 1, borderTopColor: Colors.hairline },
   round: { width: 44, height: 44, borderRadius: 22, backgroundColor: Colors.pill, alignItems: 'center', justifyContent: 'center' },

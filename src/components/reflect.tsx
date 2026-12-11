@@ -14,6 +14,7 @@ import { supabase } from '@/lib/supabase';
 import { memberStats } from '@/lib/sync';
 import { useToday } from '@/lib/use-today';
 
+import { AnnouncementBell } from './announcement-bell';
 import { Icon } from './icons';
 import { PressableScale } from './pressable-scale';
 import { Rise } from './rise';
@@ -63,7 +64,8 @@ export function ReflectDays() {
     <Screen>
       <View style={styles.brand}>
         <Logo size={36} />
-        <Text style={Type.label}>Reflect · day {n} of {of}</Text>
+        <Text style={[Type.label, styles.flex]}>Reflect · day {n} of {of}</Text>
+        <AnnouncementBell />
       </View>
       <View style={styles.title}>
         <Heading>look what you stacked.</Heading>

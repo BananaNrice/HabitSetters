@@ -51,3 +51,9 @@ export async function loadThreads(client: SupabaseClient, coachId: string): Prom
   const others = [...names].filter(([id]) => !seen.has(id)).map(([memberId, name]) => ({ memberId, name }));
   return { threads, others };
 }
+
+/** The newest announcement's time, or null when there are none. Used for the bell's "new" dot. */
+export async function loadLatestAnnouncementTime(client: SupabaseClient): Promise<string | null> {
+  const rows = ok(await client.from('announcements').select('created_at').order('created_at', { ascending: false }).limit(1)) as { created_at: string }[] | null;
+  return rows?.[0]?.created_at ?? null;
+}

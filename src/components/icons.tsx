@@ -3,6 +3,12 @@ import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import { Colors } from '@/constants/theme';
 
 const shapes = {
+  bell: (
+    <>
+      <Path d="M6 17V11a6 6 0 0112 0v6l2 2H4z" />
+      <Path d="M10 21h4" />
+    </>
+  ),
   play: <Path d="M8 5l11 7-11 7z" />,
   document: (
     <>

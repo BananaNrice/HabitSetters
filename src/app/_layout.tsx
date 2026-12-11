@@ -99,6 +99,7 @@ function Navigator() {
         <Stack.Screen name="reflect-questions" />
         <Stack.Screen name="check-in" />
         <Stack.Screen name="next-stack" />
+        <Stack.Screen name="announcements" />
       </Stack.Protected>
     </Stack>
   );
