@@ -1,25 +1,26 @@
-// The chat screen from the Option D mockup (Announcements and Individual tabs), used by members and coaches.
-// Members see announcements and their own thread with the coach. Coaches post announcements and pick a member.
+// The Community screen: the Feed, and the Individual chat between a member and the coach (a coach picks a member).
+// Announcements live behind the bell on Today; the coach writes them on the admin Content page.
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Colors, Fonts, Type } from '@/constants/theme';
-import { loadAnnouncements, loadThread, loadThreads, postAnnouncement, sendMessage, type Announcement, type Message, type Thread } from '@/lib/chat';
+import { loadThread, loadThreads, sendMessage, type Message, type Thread } from '@/lib/chat';
 import { initials } from '@/lib/member-data';
 import { useAuth } from '@/lib/auth';
 import { supabase } from '@/lib/supabase';
 import { useDisplayName } from '@/lib/use-display-name';
-import { useToday } from '@/lib/use-today';
+import { useKeyboardPadding } from '@/lib/use-keyboard-padding';
 import { useViewMode } from '@/lib/view-mode';
 
 import { AdminHeader } from './admin-ui';
+import { Feed } from './feed';
 import { Icon } from './icons';
 import { PressableScale } from './pressable-scale';
 import { Heading, Logo } from './ui';
 
-type Tab = 'announcements' | 'individual';
+type Tab = 'feed' | 'individual';
 type Chatter = { memberId: string; name: string };
 
 const day = (iso: string) => new Date(iso).toLocaleDateString('en-CA');
@@ -35,10 +36,9 @@ export function Chat({ coach }: { coach: boolean }) {
   const name = useDisplayName();
   const { setAdminView } = useViewMode();
   const userId = user?.id ?? '';
-  const now = useToday().getTime();
+  const [keyboardRef, keyboardPadding] = useKeyboardPadding();
 
-  const [tab, setTab] = useState<Tab>('announcements');
-  const [announcements, setAnnouncements] = useState<Announcement[] | null>(null);
+  const [tab, setTab] = useState<Tab>('feed');
   const [thread, setThread] = useState<Message[] | null>(null);
   const [people, setPeople] = useState<{ threads: Thread[]; others: Chatter[] }>({ threads: [], others: [] });
   const [picked, setPicked] = useState<Chatter | null>(null);
@@ -55,13 +55,11 @@ export function Chat({ coach }: { coach: boolean }) {
     if (!supabase || !userId) return;
     try {
       const found = await Promise.all([
-        loadAnnouncements(supabase),
         coach ? loadThreads(supabase, userId) : Promise.resolve(null),
         activeId ? loadThread(supabase, activeId) : Promise.resolve([] as Message[]),
       ]);
-      setAnnouncements(found[0]);
-      if (found[1]) setPeople(found[1]);
-      setThread(found[2]);
+      if (found[0]) setPeople(found[0]);
+      setThread(found[1]);
       setProblem('');
     } catch {
       setProblem('Could not load messages. Check your connection.');
@@ -82,8 +80,7 @@ export function Chat({ coach }: { coach: boolean }) {
     if (tab === 'individual' && !activeId) return;
     setSending(true);
     try {
-      if (tab === 'announcements') await postAnnouncement(supabase, body);
-      else await sendMessage(supabase, activeId, body);
+      await sendMessage(supabase, activeId, body);
       setDraft('');
       setProblem('');
       await refresh();
@@ -94,8 +91,8 @@ export function Chat({ coach }: { coach: boolean }) {
     }
   }
 
-  const canWrite = tab === 'individual' ? Boolean(activeId) : coach;
-  const empty = tab === 'announcements' ? announcements?.length === 0 : thread?.length === 0 && !choosing;
+  const canWrite = tab === 'individual' && Boolean(activeId);
+  const empty = thread?.length === 0 && !choosing;
   const chips: Chatter[] = [
     ...people.threads.map((t) => ({ memberId: t.memberId, name: t.name })),
     ...(picked && !people.threads.some((t) => t.memberId === picked.memberId) ? [picked] : []),
@@ -103,8 +100,8 @@ export function Chat({ coach }: { coach: boolean }) {
 
   return (
     <SafeAreaView style={styles.fill}>
-      <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <View style={styles.page}>
+      <View ref={keyboardRef} collapsable={false} style={styles.fill}>
+        <View style={[styles.page, { paddingBottom: 12 + keyboardPadding }]}>
           {coach ? (
             <AdminHeader name={name} onMemberView={() => setAdminView(false)} />
           ) : (
@@ -116,14 +113,14 @@ export function Chat({ coach }: { coach: boolean }) {
           {coach ? <Heading style={styles.coachTitle}>chat.</Heading> : null}
 
           <View style={styles.segment} accessibilityRole="tablist">
-            {(['announcements', 'individual'] as const).map((id) => (
+            {(['feed', 'individual'] as const).map((id) => (
               <PressableScale
                 key={id}
                 accessibilityRole="tab"
                 accessibilityState={{ selected: tab === id }}
                 onPress={() => setTab(id)}
                 style={[styles.segmentItem, tab === id && { backgroundColor: Colors.ink }]}>
-                <Text style={[styles.segmentText, tab === id && { color: Colors.white }]}>{id === 'announcements' ? 'Announcements' : 'Individual'}</Text>
+                <Text style={[styles.segmentText, tab === id && { color: Colors.white }]}>{id === 'feed' ? 'Feed' : 'Individual'}</Text>
               </PressableScale>
             ))}
           </View>
@@ -149,6 +146,10 @@ export function Chat({ coach }: { coach: boolean }) {
             </View>
           ) : null}
 
+          {tab === 'feed' ? (
+            <Feed coach={coach} />
+          ) : (
+            <>
           <ScrollView
             ref={(node) => {
               scroller.current = node;
@@ -156,6 +157,7 @@ export function Chat({ coach }: { coach: boolean }) {
             style={styles.fill}
             contentContainerStyle={[styles.feed, empty && styles.feedEmpty]}
             keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="on-drag"
             showsVerticalScrollIndicator={false}
             onContentSizeChange={() => tab === 'individual' && scroller.current?.scrollToEnd({ animated: false })}>
             {problem ? <Text accessibilityRole="alert" style={[Type.detail, { color: Colors.error }]}>{problem}</Text> : null}
@@ -170,23 +172,6 @@ export function Chat({ coach }: { coach: boolean }) {
                   </PressableScale>
                 ))}
               </View>
-            ) : tab === 'announcements' ? (
-              empty ? (
-                <EmptyChat body={coach ? 'Post a note to all members below.' : 'This is where you and other members cheer each other on. Say hello, or share a small win from today.'} />
-              ) : (
-                (announcements ?? []).map((a, i) => {
-                  const fresh = i === 0 && now - new Date(a.createdAt).getTime() < 7 * 86400000;
-                  return (
-                    <View key={a.id} style={[styles.card, { backgroundColor: fresh ? Colors.gold : Colors.mist }]}>
-                      <View style={styles.cardTop}>
-                        <Text style={[styles.cardWho, !fresh && { color: Colors.text }]}>Coach · {short(a.createdAt)}</Text>
-                        {fresh ? <Text style={styles.badge}>New</Text> : null}
-                      </View>
-                      <Text style={[styles.cardBody, fresh && { fontFamily: Fonts.medium }]}>{a.body}</Text>
-                    </View>
-                  );
-                })
-              )
             ) : empty ? (
               <EmptyChat body={coach ? 'Send the first message below.' : 'Say hello to your coach below.'} />
             ) : (
@@ -207,12 +192,12 @@ export function Chat({ coach }: { coach: boolean }) {
           {canWrite && !(tab === 'individual' && choosing) ? (
             <View style={styles.composer}>
               <TextInput
-                accessibilityLabel={tab === 'announcements' ? 'Write an announcement' : `Message ${coach ? (active?.name ?? '') : 'your coach'}`}
-                placeholder={tab === 'announcements' ? 'Write an announcement' : `Message ${coach ? (active?.name.split(' ')[0] ?? '') : 'your coach'}`}
+                accessibilityLabel={`Message ${coach ? (active?.name ?? '') : 'your coach'}`}
+                placeholder={`Message ${coach ? (active?.name.split(' ')[0] ?? '') : 'your coach'}`}
                 placeholderTextColor={Colors.line}
                 value={draft}
                 onChangeText={setDraft}
-                maxLength={tab === 'announcements' ? 5000 : 2000}
+                maxLength={2000}
                 multiline
                 style={styles.input}
               />
@@ -225,14 +210,11 @@ export function Chat({ coach }: { coach: boolean }) {
                 <Icon name="send" size={22} color={Colors.white} />
               </PressableScale>
             </View>
-          ) : tab === 'announcements' ? (
-            <View style={styles.note}>
-              <Icon name="lock" size={16} color={Colors.muted} />
-              <Text style={styles.noteText}>Only your coach can post announcements</Text>
-            </View>
           ) : null}
+            </>
+          )}
         </View>
-      </KeyboardAvoidingView>
+      </View>
     </SafeAreaView>
   );
 }
@@ -283,11 +265,6 @@ const styles = StyleSheet.create({
   personName: { fontFamily: Fonts.strong, fontSize: 12, letterSpacing: 0.7, textTransform: 'uppercase', color: Colors.text },
   feed: { paddingVertical: 12, paddingHorizontal: 4, gap: 12, flexGrow: 1 },
   feedEmpty: { justifyContent: 'flex-start' },
-  card: { borderRadius: 24, paddingVertical: 16, paddingHorizontal: 18, gap: 8 },
-  cardTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  cardWho: { fontFamily: Fonts.strong, fontSize: 14, color: Colors.ink },
-  cardBody: { fontFamily: Fonts.body, fontSize: 16, lineHeight: 24, color: Colors.ink },
-  badge: { overflow: 'hidden', backgroundColor: Colors.ink, color: Colors.white, fontFamily: Fonts.strong, fontSize: 12, letterSpacing: 0.7, textTransform: 'uppercase', paddingVertical: 4, paddingHorizontal: 10, borderRadius: 999 },
   day: { alignSelf: 'center', fontFamily: Fonts.strong, fontSize: 12, letterSpacing: 0.7, textTransform: 'uppercase', color: Colors.muted, marginVertical: 6 },
   bubble: { maxWidth: '82%', paddingVertical: 12, paddingHorizontal: 16, marginBottom: 8 },
   theirs: { alignSelf: 'flex-start', backgroundColor: Colors.pill, borderTopLeftRadius: 22, borderTopRightRadius: 22, borderBottomRightRadius: 22, borderBottomLeftRadius: 6 },

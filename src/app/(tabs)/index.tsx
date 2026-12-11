@@ -4,6 +4,7 @@ import { Modal, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeIn, FadeInDown, useAnimatedStyle, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { AnnouncementBell } from '@/components/announcement-bell';
 import { Icon } from '@/components/icons';
 import { PressableScale } from '@/components/pressable-scale';
 import { Rise } from '@/components/rise';
@@ -71,7 +72,10 @@ export default function Today() {
           <Logo size={36} />
           <Text numberOfLines={1} style={styles.hello}>{greeting(today.getHours())}, {name.split(' ')[0]}</Text>
         </View>
-        <IconButton icon="calendar" label="View this month" onPress={() => router.push('/calendar')} />
+        <View style={styles.actions}>
+          <AnnouncementBell />
+          <IconButton icon="calendar" label="View this month" onPress={() => router.push('/calendar')} />
+        </View>
       </View>
       <View style={styles.head}>
         <Heading>{`day ${date} of ${LAST_PRACTICE_DAY}.`}</Heading>
@@ -157,6 +161,7 @@ function TaskCard({ task, index, done, written, onToggle, onJournal }: CardProps
 const styles = StyleSheet.create({
   flex: { flex: 1, gap: 1 },
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  actions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   brand: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 },
   hello: { flexShrink: 1, fontFamily: Fonts.medium, fontSize: 16, color: Colors.ink },
   head: { marginTop: 18, marginHorizontal: 8, gap: 10 },
