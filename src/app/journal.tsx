@@ -6,7 +6,7 @@ import { Alert, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Icon } from '@/components/icons';
 import { PressableScale } from '@/components/pressable-scale';
 import { Rise } from '@/components/rise';
-import { Button, Footer, Option, Screen, Title, TopBar } from '@/components/ui';
+import { Button, Footer, Screen, SwitchCard, Title, TopBar } from '@/components/ui';
 import { Colors, Fonts, Type } from '@/constants/theme';
 import { useAuth } from '@/lib/auth';
 import { findEntry, saveEntry, setDone } from '@/lib/member-data';
@@ -35,6 +35,8 @@ export default function Reflection() {
   const canAddPhotos = Boolean(supabase) && !!user && user.id !== 'demo';
   const urls = usePhotoUrls(items.flatMap((i) => (i.path ? [i.path] : [])));
   const empty = !text.trim() && items.length === 0;
+  // The reminder that no proof is needed fades away once the member has written a few reflections.
+  const newHere = data.journal.filter((e) => e.text.trim() || e.photos.length > 0).length < 3;
 
   async function addPhotos() {
     setProblem('');
@@ -90,11 +92,9 @@ export default function Reflection() {
       </Title>
 
       <Rise index={0} style={styles.block}>
-        <Text accessibilityRole="header" style={Type.title}>How did it feel to do this?</Text>
-        <Text style={[Type.detail, styles.helper]}>You do this task on your own, on paper or out in the world. There is nothing to prove here. Just tell us what it was like.</Text>
         <TextInput
           accessibilityLabel="How it felt"
-          placeholder="What did you feel while doing this?"
+          placeholder="How did it feel to do this?"
           placeholderTextColor={Colors.muted}
           value={text}
           maxLength={5000}
@@ -102,11 +102,11 @@ export default function Reflection() {
           onChangeText={setText}
           style={styles.input}
         />
+        {newHere ? <Text style={[Type.detail, styles.helper]}>You do this task on your own. No proof needed, just share how it felt.</Text> : null}
       </Rise>
 
       {canAddPhotos && (
         <Rise index={1} style={styles.block}>
-          <Text accessibilityRole="header" style={[Type.small, styles.heading]}>Add a photo if you’d like · up to {MAX_PHOTOS}</Text>
           <View style={styles.photos}>
             {items.map((item) => {
               const uri = item.picked?.uri ?? (item.path ? urls[item.path] : undefined);
@@ -124,9 +124,9 @@ export default function Reflection() {
               );
             })}
             {items.length < MAX_PHOTOS && (
-              <PressableScale accessibilityRole="button" accessibilityLabel="Add photos" onPress={addPhotos} style={[styles.thumb, styles.add]}>
-                <Icon name="plus" size={22} />
-                <Text style={Type.small}>Add</Text>
+              <PressableScale accessibilityRole="button" accessibilityLabel="Add a photo" onPress={addPhotos} style={styles.addPill}>
+                <Icon name="plus" size={18} />
+                <Text style={Type.small}>{items.length === 0 ? 'Add a photo' : 'Add'}</Text>
               </PressableScale>
             )}
           </View>
@@ -134,18 +134,11 @@ export default function Reflection() {
       )}
 
       <Rise index={2} style={styles.who}>
-        <Text accessibilityRole="header" style={[Type.small, styles.heading]}>Who can see this?</Text>
-        <Option
-          title="Keep private"
-          detail={data.coachCanReadJournal ? 'Only you and Coach Cher. You can change this on your profile.' : 'Only you. You can let Coach Cher read it from your profile.'}
-          selected={!shared}
-          onPress={() => setShared(false)}
-        />
-        <Option
+        <SwitchCard
           title="Share with the community"
-          detail="Members can see it with your name. You can make it private again any time."
-          selected={shared}
-          onPress={() => setShared(true)}
+          detail={shared ? 'Members can see it with your name.' : data.coachCanReadJournal ? 'Private to you and Coach Cher.' : 'Private to you.'}
+          value={shared}
+          onChange={setShared}
         />
       </Rise>
 
@@ -167,9 +160,10 @@ const styles = StyleSheet.create({
   optional: { ...Type.small, backgroundColor: Colors.pill, paddingVertical: 7, paddingHorizontal: 14, borderRadius: 17, overflow: 'hidden' },
   block: { marginTop: 18, paddingHorizontal: 8 },
   heading: { color: Colors.muted, marginBottom: 8 },
-  helper: { marginTop: 4, marginBottom: 12 },
+  helper: { marginTop: 8, paddingHorizontal: 4 },
+  addPill: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48, paddingHorizontal: 18, borderRadius: 24, backgroundColor: Colors.pill, alignSelf: 'center' },
   input: {
-    minHeight: 150,
+    minHeight: 120,
     borderRadius: 20,
     borderWidth: 1.5,
     borderColor: Colors.line,
@@ -187,6 +181,6 @@ const styles = StyleSheet.create({
   image: { width: '100%', height: '100%', borderRadius: 18 },
   remove: { position: 'absolute', top: -8, right: -8, width: 28, height: 28, borderRadius: 14, backgroundColor: Colors.ink, alignItems: 'center', justifyContent: 'center' },
   add: { borderWidth: 1.5, borderColor: Colors.line, backgroundColor: Colors.field, alignItems: 'center', justifyContent: 'center', gap: 2 },
-  who: { marginTop: 22, gap: 8 },
+  who: { marginTop: 16 },
   problem: { ...Type.small, color: Colors.error, marginTop: 12, marginHorizontal: 8 },
 });
