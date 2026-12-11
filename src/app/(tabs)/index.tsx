@@ -11,6 +11,7 @@ import { Body, Button, Heading, IconButton, Logo, Screen, Section, Tick } from '
 import { Ease, sheetIn } from '@/constants/motion';
 import { Colors, Fonts, Type } from '@/constants/theme';
 import { dayKey, dayState, findEntry, isDone, setDone } from '@/lib/member-data';
+import { ReflectDays } from '@/components/reflect';
 import { isReflectDay, LAST_PRACTICE_DAY, type Side, type Task } from '@/lib/stack';
 import { useStacks } from '@/lib/stack-data';
 import { useMemberData } from '@/lib/store';
@@ -61,6 +62,8 @@ export default function Today() {
     </>
   );
 
+  if (reflecting) return <ReflectDays />;
+
   return (
     <Screen>
       <View style={styles.top}>
@@ -71,15 +74,10 @@ export default function Today() {
         <IconButton icon="calendar" label="View this month" onPress={() => router.push('/calendar')} />
       </View>
       <View style={styles.head}>
-        <Heading>{reflecting ? 'time to reflect.' : `day ${date} of ${LAST_PRACTICE_DAY}.`}</Heading>
+        <Heading>{`day ${date} of ${LAST_PRACTICE_DAY}.`}</Heading>
       </View>
 
-      {reflecting ? (
-        <View style={styles.reflect}>
-          <Text style={Type.title}>Days 26 and on are for reflecting.</Text>
-          <Text style={[Type.detail, { color: Colors.ink }]}>Reflection questions are coming soon.</Text>
-        </View>
-      ) : !stack || tasks.length === 0 ? (
+      {!stack || tasks.length === 0 ? (
         <View style={styles.reflect}>
           <Text style={Type.title}>This month’s stack isn’t ready yet.</Text>
           <Text style={[Type.detail, { color: Colors.ink }]}>Once it’s set up, your tasks will show here.</Text>
@@ -91,7 +89,7 @@ export default function Today() {
         </View>
       )}
 
-      {!reflecting && allDone && (
+      {allDone && (
         <Animated.View entering={FadeInDown.duration(320)} style={styles.allDone}>
           <Text style={[Type.section, { color: Colors.white }]}>day {date} stacked.</Text>
           <Tick size={24} color={Colors.gold} />
