@@ -7,7 +7,7 @@ import { PressableScale } from '@/components/pressable-scale';
 import { Rise } from '@/components/rise';
 import { Heading, Logo, Screen } from '@/components/ui';
 import { Colors, Fonts, Type } from '@/constants/theme';
-import { loadPosts, openLink, openPdf, type Post } from '@/lib/posts';
+import { loadPosts, openLink, openPdf, openVideo, type Post } from '@/lib/posts';
 import { useStacks } from '@/lib/stack-data';
 import { supabase } from '@/lib/supabase';
 import { useToday } from '@/lib/use-today';
@@ -30,13 +30,17 @@ function resourcesFrom(posts: Post[], showMessage: (post: Post) => void): Resour
   return posts.flatMap((p) => {
     const when = short(p.createdAt);
     const rows: Resource[] = [];
+    if (p.videoPath && supabase) {
+      const path = p.videoPath;
+      rows.push({ key: `${p.id}-u`, icon: 'play', title: p.title, kind: `Video · ${when}`, open: () => openVideo(supabase!, path).catch(failed) });
+    }
     if (p.videoUrl) {
       const url = p.videoUrl;
       rows.push({ key: `${p.id}-v`, icon: 'play', title: p.title, kind: `Video · ${when}`, open: () => openLink(url).catch(failed) });
     }
     if (p.filePath && supabase) {
       const path = p.filePath;
-      rows.push({ key: `${p.id}-f`, icon: 'document', title: p.videoUrl ? (p.fileName ?? p.title) : p.title, kind: `PDF · ${when}`, open: () => openPdf(supabase!, path).catch(failed) });
+      rows.push({ key: `${p.id}-f`, icon: 'document', title: p.videoUrl || p.videoPath ? (p.fileName ?? p.title) : p.title, kind: `PDF · ${when}`, open: () => openPdf(supabase!, path).catch(failed) });
     }
     if (rows.length === 0) rows.push({ key: p.id, icon: 'document', title: p.title, kind: `Message · ${when}`, open: () => showMessage(p) });
     return rows;

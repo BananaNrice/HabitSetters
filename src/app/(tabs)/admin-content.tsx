@@ -9,13 +9,13 @@ import { PressableScale } from '@/components/pressable-scale';
 import { Rise } from '@/components/rise';
 import { Body, Button, Screen, Section, Title } from '@/components/ui';
 import { Colors, Type } from '@/constants/theme';
-import { checkVideoUrl, deletePost, loadPosts, pickPdf, savePost, type PickedFile, type Post } from '@/lib/posts';
+import { checkVideoUrl, deletePost, loadPosts, pickPdf, pickVideo, savePost, type PickedFile, type PickedVideo, type Post } from '@/lib/posts';
 import { supabase } from '@/lib/supabase';
 import { useDisplayName } from '@/lib/use-display-name';
 import { useViewMode } from '@/lib/view-mode';
 
 const short = (iso: string) => new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-const kindOf = (p: Post) => [p.videoUrl ? 'Video' : '', p.filePath ? 'PDF' : ''].filter(Boolean).join(' + ') || 'Message';
+const kindOf = (p: Post) => [p.videoUrl || p.videoPath ? 'Video' : '', p.filePath ? 'PDF' : ''].filter(Boolean).join(' + ') || 'Message';
 
 export default function AdminContent() {
   const name = useDisplayName();
@@ -28,6 +28,8 @@ export default function AdminContent() {
   const [showVideo, setShowVideo] = useState(false);
   const [file, setFile] = useState<PickedFile | null>(null);
   const [dropFile, setDropFile] = useState(false);
+  const [clip, setClip] = useState<PickedVideo | null>(null);
+  const [dropClip, setDropClip] = useState(false);
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState('');
 
@@ -53,6 +55,8 @@ export default function AdminContent() {
     setShowVideo(false);
     setFile(null);
     setDropFile(false);
+    setClip(null);
+    setDropClip(false);
   }
 
   function edit(post: Post) {
@@ -63,6 +67,8 @@ export default function AdminContent() {
     setShowVideo(Boolean(post.videoUrl));
     setFile(null);
     setDropFile(false);
+    setClip(null);
+    setDropClip(false);
     setProblem('');
   }
 
@@ -78,6 +84,19 @@ export default function AdminContent() {
     }
   }
 
+  async function chooseVideo() {
+    try {
+      const picked = await pickVideo();
+      if (picked) {
+        setClip(picked);
+        setDropClip(false);
+        setProblem('');
+      }
+    } catch (error) {
+      setProblem(error instanceof Error ? error.message : 'Could not open your videos.');
+    }
+  }
+
   const videoError = showVideo ? checkVideoUrl(video) : '';
   const ready = title.trim().length > 0 && !videoError && !saving;
 
@@ -85,7 +104,7 @@ export default function AdminContent() {
     if (!supabase || !ready) return;
     setSaving(true);
     try {
-      await savePost(supabase, { title, body, videoUrl: showVideo ? video : '' }, { existing: editing ?? undefined, file, dropFile });
+      await savePost(supabase, { title, body, videoUrl: showVideo ? video : '' }, { existing: editing ?? undefined, file, dropFile, video: clip, dropVideo: dropClip });
       reset();
       setProblem('');
       await refresh();
@@ -116,6 +135,7 @@ export default function AdminContent() {
     ]);
   }
 
+  const clipLabel = clip?.name ?? (!dropClip ? editing?.videoName : null);
   const fileLabel = file?.name ?? (!dropFile ? editing?.fileName : null);
 
   return (
@@ -139,6 +159,22 @@ export default function AdminContent() {
             maxLength={500}
           />
         ) : null}
+        {clipLabel ? (
+          <View style={styles.fileRow}>
+            <Icon name="play" size={20} />
+            <Text numberOfLines={1} style={[Type.body, styles.flex]}>{clipLabel}</Text>
+            <PressableScale
+              accessibilityRole="button"
+              accessibilityLabel="Remove video"
+              onPress={() => {
+                setClip(null);
+                setDropClip(true);
+              }}
+              style={styles.round}>
+              <Icon name="close" size={18} />
+            </PressableScale>
+          </View>
+        ) : null}
         {fileLabel ? (
           <View style={styles.fileRow}>
             <Icon name="document" size={20} />
@@ -156,7 +192,8 @@ export default function AdminContent() {
           </View>
         ) : null}
         <View style={styles.chips}>
-          <IconChip icon="play" label={showVideo ? 'Remove video' : 'Add video'} onPress={() => (showVideo ? (setShowVideo(false), setVideo('')) : setShowVideo(true))} />
+          <IconChip icon="play" label={showVideo ? 'Remove video link' : 'Add video link'} onPress={() => (showVideo ? (setShowVideo(false), setVideo('')) : setShowVideo(true))} />
+          <IconChip icon="play" label={clipLabel ? 'Change video' : 'Upload video'} onPress={chooseVideo} />
           <IconChip icon="document" label={fileLabel ? 'Change file' : 'Add file'} onPress={choosePdf} />
         </View>
         {problem ? <Text accessibilityRole="alert" style={[Type.detail, { color: Colors.error }]}>{problem}</Text> : null}
