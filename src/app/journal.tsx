@@ -101,11 +101,7 @@ export default function Reflection() {
         }
       }
       update((d) => saveEntry(d, { taskId, day, text: text.trim(), shared, photos }));
-      if (shared && !existing?.shared && (text.trim() || photos.length > 0)) {
-        Alert.alert('Posted to the feed', 'You can find it in Community, under Feed.', [{ text: 'OK', onPress: () => router.back() }]);
-      } else {
-        router.back();
-      }
+      router.back();
     } catch {
       setProblem('That did not save. Check your connection and try again.');
       setSaving(false);
