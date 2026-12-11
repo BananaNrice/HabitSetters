@@ -2,7 +2,7 @@
 // Members see announcements and their own thread with the coach. Coaches post announcements and pick a member.
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Colors, Fonts, Type } from '@/constants/theme';
@@ -11,6 +11,7 @@ import { initials } from '@/lib/member-data';
 import { useAuth } from '@/lib/auth';
 import { supabase } from '@/lib/supabase';
 import { useDisplayName } from '@/lib/use-display-name';
+import { useKeyboardPadding } from '@/lib/use-keyboard-padding';
 import { useToday } from '@/lib/use-today';
 import { useViewMode } from '@/lib/view-mode';
 
@@ -36,6 +37,7 @@ export function Chat({ coach }: { coach: boolean }) {
   const name = useDisplayName();
   const { setAdminView } = useViewMode();
   const userId = user?.id ?? '';
+  const [keyboardRef, keyboardPadding] = useKeyboardPadding();
   const now = useToday().getTime();
 
   const [tab, setTab] = useState<Tab>('announcements');
@@ -104,8 +106,8 @@ export function Chat({ coach }: { coach: boolean }) {
 
   return (
     <SafeAreaView style={styles.fill}>
-      <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <View style={styles.page}>
+      <View ref={keyboardRef} collapsable={false} style={styles.fill}>
+        <View style={[styles.page, { paddingBottom: 12 + keyboardPadding }]}>
           {coach ? (
             <AdminHeader name={name} onMemberView={() => setAdminView(false)} />
           ) : (
@@ -161,6 +163,7 @@ export function Chat({ coach }: { coach: boolean }) {
             style={styles.fill}
             contentContainerStyle={[styles.feed, empty && styles.feedEmpty]}
             keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="on-drag"
             showsVerticalScrollIndicator={false}
             onContentSizeChange={() => tab === 'individual' && scroller.current?.scrollToEnd({ animated: false })}>
             {problem ? <Text accessibilityRole="alert" style={[Type.detail, { color: Colors.error }]}>{problem}</Text> : null}
@@ -239,7 +242,7 @@ export function Chat({ coach }: { coach: boolean }) {
             </>
           )}
         </View>
-      </KeyboardAvoidingView>
+      </View>
     </SafeAreaView>
   );
 }

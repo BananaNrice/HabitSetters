@@ -187,7 +187,7 @@ export function Feed({ coach }: { coach: boolean }) {
         </PressableScale>
       ) : null}
 
-      <ScrollView style={styles.fill} contentContainerStyle={styles.list} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+      <ScrollView style={styles.fill} contentContainerStyle={styles.list} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" showsVerticalScrollIndicator={false}>
         {problem ? <Text accessibilityRole="alert" style={[Type.detail, { color: Colors.error }]}>{problem}</Text> : null}
         {posts && shown.length === 0 ? (
           <View style={styles.empty}>
