@@ -90,9 +90,11 @@ export default function Reflection() {
       </Title>
 
       <Rise index={0} style={styles.block}>
+        <Text accessibilityRole="header" style={Type.title}>How did it feel to do this?</Text>
+        <Text style={[Type.detail, styles.helper]}>You do this task on your own, on paper or out in the world. There is nothing to prove here. Just tell us what it was like.</Text>
         <TextInput
-          accessibilityLabel="Your reflection"
-          placeholder="Write what you feel…"
+          accessibilityLabel="How it felt"
+          placeholder="What did you feel while doing this?"
           placeholderTextColor={Colors.muted}
           value={text}
           maxLength={5000}
@@ -104,7 +106,7 @@ export default function Reflection() {
 
       {canAddPhotos && (
         <Rise index={1} style={styles.block}>
-          <Text accessibilityRole="header" style={[Type.small, styles.heading]}>Photos · up to {MAX_PHOTOS}</Text>
+          <Text accessibilityRole="header" style={[Type.small, styles.heading]}>Add a photo if you’d like · up to {MAX_PHOTOS}</Text>
           <View style={styles.photos}>
             {items.map((item) => {
               const uri = item.picked?.uri ?? (item.path ? urls[item.path] : undefined);
@@ -165,6 +167,7 @@ const styles = StyleSheet.create({
   optional: { ...Type.small, backgroundColor: Colors.pill, paddingVertical: 7, paddingHorizontal: 14, borderRadius: 17, overflow: 'hidden' },
   block: { marginTop: 18, paddingHorizontal: 8 },
   heading: { color: Colors.muted, marginBottom: 8 },
+  helper: { marginTop: 4, marginBottom: 12 },
   input: {
     minHeight: 150,
     borderRadius: 20,

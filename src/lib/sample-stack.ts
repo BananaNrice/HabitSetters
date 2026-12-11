@@ -8,8 +8,8 @@ export const sampleMonth: MonthStack = {
   innerHeading: 'Gratitude Within',
   outerHeading: 'Gratitude in Action',
   tasks: [
-    { id: 'morning', side: 'inner', when: 'Morning', title: 'Morning gratitude', detail: 'What are you grateful for this morning? Write it or add a photo.' },
-    { id: 'evening', side: 'inner', when: 'Before bed', title: 'Evening gratitude', detail: 'What are you grateful for tonight? Write it or add a photo.' },
+    { id: 'morning', side: 'inner', when: 'Morning', title: 'Morning gratitude', detail: 'Write down three things you are grateful for this morning.' },
+    { id: 'evening', side: 'inner', when: 'Before bed', title: 'Evening gratitude', detail: 'Write down three things you are grateful for tonight.' },
     { id: 'action', side: 'outer', when: 'By 12 p.m.', title: 'Gratitude in action', detail: 'Thank one person with a letter, message or note' },
   ],
 };

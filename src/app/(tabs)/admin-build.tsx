@@ -131,7 +131,7 @@ export default function AdminBuild() {
           editing?.side === which && editing.index === i ? (
             <View key={i} style={styles.edit}>
               <Field label="Time of day" value={task.when} onChangeText={(v) => setTask(which, i, { when: v })} placeholder="Morning" maxLength={20} />
-              <Field label="Task" value={task.title} onChangeText={(v) => setTask(which, i, { title: v })} placeholder={which === 'inner' ? 'Write it or add a photo' : 'One kind act'} maxLength={80} />
+              <Field label="Task" value={task.title} onChangeText={(v) => setTask(which, i, { title: v })} placeholder={which === 'inner' ? 'For example: Walk 1 km' : 'One kind act'} maxLength={80} />
               <Field
                 label={which === 'inner' ? 'Prompt for the reflection' : 'Note (optional)'}
                 value={task.detail}
