@@ -11,7 +11,7 @@ import { Colors, Fonts, Type } from '@/constants/theme';
 import { useAuth } from '@/lib/auth';
 import { findEntry, saveEntry, setDone } from '@/lib/member-data';
 import { shareReflection, unshareReflection } from '@/lib/share-reflection';
-import { MAX_PHOTOS, pickPhotos, uploadPhoto, usePhotoUrls, type PickedPhoto } from '@/lib/photos';
+import { MAX_PHOTOS, pickPhotos, takePhoto, uploadPhoto, usePhotoUrls, type PickedPhoto } from '@/lib/photos';
 import { useStacks } from '@/lib/stack-data';
 import { useMemberData } from '@/lib/store';
 import { supabase } from '@/lib/supabase';
@@ -39,14 +39,48 @@ export default function Reflection() {
   // The reminder that no proof is needed fades away once the member has written a few reflections.
   const newHere = data.journal.filter((e) => e.text.trim() || e.photos.length > 0).length < 3;
 
-  async function addPhotos() {
-    setProblem('');
+  const dirty =
+    text !== (existing?.text ?? '') ||
+    shared !== (existing?.shared ?? false) ||
+    items.length !== (existing?.photos.length ?? 0) ||
+    items.some((i) => i.picked);
+
+  function leave() {
+    if (!dirty) return router.back();
+    Alert.alert('Leave without saving?', 'What you wrote or added here will be lost.', [
+      { text: 'Keep writing', style: 'cancel' },
+      { text: 'Discard', style: 'destructive', onPress: () => router.back() },
+    ]);
+  }
+
+  function addPicked(picked: PickedPhoto[]) {
+    setItems((all) => [...all, ...picked.map((p) => ({ id: `${p.uri}-${all.length}`, picked: p }))].slice(0, MAX_PHOTOS));
+  }
+
+  async function fromLibrary() {
     try {
-      const picked = await pickPhotos(MAX_PHOTOS - items.length);
-      setItems((all) => [...all, ...picked.map((p) => ({ id: `${p.uri}-${all.length}`, picked: p }))].slice(0, MAX_PHOTOS));
+      addPicked(await pickPhotos(MAX_PHOTOS - items.length));
     } catch {
       setProblem('We could not open your photos. Please try again.');
     }
+  }
+
+  async function fromCamera() {
+    try {
+      const photo = await takePhoto();
+      if (photo) addPicked([photo]);
+    } catch (error) {
+      setProblem(error instanceof Error && error.message === 'camera-denied' ? 'Allow the camera for HABITSETTERS in Settings to take a photo.' : 'We could not open the camera. Please try again.');
+    }
+  }
+
+  function addPhotos() {
+    setProblem('');
+    Alert.alert('Add a photo', undefined, [
+      { text: 'Take a photo', onPress: fromCamera },
+      { text: 'Choose from library', onPress: fromLibrary },
+      { text: 'Cancel', style: 'cancel' },
+    ]);
   }
 
   async function save() {
@@ -67,7 +101,11 @@ export default function Reflection() {
         }
       }
       update((d) => saveEntry(d, { taskId, day, text: text.trim(), shared, photos }));
-      router.back();
+      if (shared && !existing?.shared && (text.trim() || photos.length > 0)) {
+        Alert.alert('Posted to the feed', 'You can find it in Community, under Feed.', [{ text: 'OK', onPress: () => router.back() }]);
+      } else {
+        router.back();
+      }
     } catch {
       setProblem('That did not save. Check your connection and try again.');
       setSaving(false);
@@ -101,15 +139,16 @@ export default function Reflection() {
 
   return (
     <Screen>
-      <TopBar onBack={() => router.back()} right={<Text style={styles.optional}>Optional</Text>} />
+      <TopBar onBack={leave} right={<View />} />
       <Title over={`Day ${Number(day.slice(8))} · Inner Stack`} title={`${task?.title.toLowerCase() ?? 'reflect'}.`}>
         {task?.detail}
       </Title>
 
       <Rise index={0} style={styles.block}>
+        <Text style={styles.label}>How did it feel to do this? <Text style={styles.optional}>(optional)</Text></Text>
         <TextInput
-          accessibilityLabel="How it felt"
-          placeholder="How did it feel to do this?"
+          accessibilityLabel="How it felt, optional"
+          placeholder="Write as much or as little as you like"
           placeholderTextColor={Colors.muted}
           value={text}
           maxLength={5000}
@@ -160,19 +199,20 @@ export default function Reflection() {
       {problem ? <Text accessibilityLiveRegion="polite" style={styles.problem}>{problem}</Text> : null}
 
       <Footer>
-        <Button label="Save and mark done" onPress={save} loading={saving} disabled={empty && !existing} />
-        {existing ? (
-          <Button label="Delete this reflection" variant="text" danger onPress={remove} disabled={saving} />
-        ) : (
-          <Button label="Skip writing, just mark done" variant="text" onPress={justMark} disabled={saving} />
-        )}
+        <Button
+          label={existing ? 'Save changes' : empty ? 'Mark done' : 'Save and mark done'}
+          onPress={!existing && empty ? justMark : save}
+          loading={saving}
+        />
+        {existing ? <Button label="Delete this reflection" variant="text" danger onPress={remove} disabled={saving} /> : null}
       </Footer>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  optional: { ...Type.small, backgroundColor: Colors.pill, paddingVertical: 7, paddingHorizontal: 14, borderRadius: 17, overflow: 'hidden' },
+  label: { ...Type.title, marginBottom: 10 },
+  optional: { fontFamily: Fonts.body, color: Colors.muted },
   block: { marginTop: 18, paddingHorizontal: 8 },
   heading: { color: Colors.muted, marginBottom: 8 },
   helper: { marginTop: 8, paddingHorizontal: 4 },

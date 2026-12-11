@@ -26,6 +26,15 @@ export async function pickPhotos(limit: number): Promise<PickedPhoto[]> {
   return result.canceled ? [] : result.assets.slice(0, limit).map((a) => ({ uri: a.uri, width: a.width }));
 }
 
+/** Opens the camera. Returns null if cancelled; throws if the member has not allowed the camera. */
+export async function takePhoto(): Promise<PickedPhoto | null> {
+  const permission = await ImagePicker.requestCameraPermissionsAsync();
+  if (!permission.granted) throw new Error('camera-denied');
+  const result = await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], quality: 1, exif: false });
+  const asset = result.canceled ? null : result.assets[0];
+  return asset ? { uri: asset.uri, width: asset.width } : null;
+}
+
 const randomName = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 12)}`;
 
 /**
