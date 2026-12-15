@@ -106,8 +106,8 @@ export function Chat({ coach }: { coach: boolean }) {
             <AdminHeader name={name} onMemberView={() => setAdminView(false)} />
           ) : (
             <View style={styles.top}>
-              <Heading>chat.</Heading>
               <Logo size={36} />
+              <Heading>chat.</Heading>
             </View>
           )}
           {coach ? <Heading style={styles.coachTitle}>chat.</Heading> : null}
@@ -267,8 +267,8 @@ const styles = StyleSheet.create({
   feedEmpty: { justifyContent: 'flex-start' },
   day: { alignSelf: 'center', fontFamily: Fonts.strong, fontSize: 12, letterSpacing: 0.7, textTransform: 'uppercase', color: Colors.muted, marginVertical: 6 },
   bubble: { maxWidth: '82%', paddingVertical: 12, paddingHorizontal: 16, marginBottom: 8 },
-  theirs: { alignSelf: 'flex-start', backgroundColor: Colors.pill, borderTopLeftRadius: 22, borderTopRightRadius: 22, borderBottomRightRadius: 22, borderBottomLeftRadius: 6 },
-  mine: { alignSelf: 'flex-end', backgroundColor: Colors.gold, borderTopLeftRadius: 22, borderTopRightRadius: 22, borderBottomLeftRadius: 22, borderBottomRightRadius: 6 },
+  theirs: { alignSelf: 'flex-start', backgroundColor: Colors.pill, borderWidth: 1.5, borderColor: Colors.line, borderTopLeftRadius: 22, borderTopRightRadius: 22, borderBottomRightRadius: 22, borderBottomLeftRadius: 6 },
+  mine: { alignSelf: 'flex-end', backgroundColor: Colors.gold, borderWidth: 1.5, borderColor: Colors.ink, borderTopLeftRadius: 22, borderTopRightRadius: 22, borderBottomLeftRadius: 22, borderBottomRightRadius: 6 },
   bubbleText: { fontFamily: Fonts.body, fontSize: 16, lineHeight: 24, color: Colors.ink },
   composer: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, paddingTop: 8 },
   input: { flex: 1, minHeight: 52, maxHeight: 120, borderWidth: 1.5, borderColor: Colors.line, borderRadius: 26, paddingHorizontal: 20, paddingTop: 14, paddingBottom: 14, fontFamily: Fonts.body, fontSize: 16, backgroundColor: Colors.field, color: Colors.ink },

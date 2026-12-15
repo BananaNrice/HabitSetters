@@ -354,7 +354,7 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   list: { paddingVertical: 12, paddingHorizontal: 4, gap: 12, flexGrow: 1 },
   empty: { paddingTop: 32, paddingHorizontal: 4 },
-  post: { borderRadius: 24, paddingVertical: 14, paddingHorizontal: 16, gap: 10, backgroundColor: Colors.mist },
+  post: { borderRadius: 24, paddingVertical: 14, paddingHorizontal: 16, gap: 10, backgroundColor: Colors.mist, borderWidth: 1.5, borderColor: Colors.line },
   head: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   avatar: { width: 40, height: 40, borderRadius: 20, backgroundColor: Colors.pill, alignItems: 'center', justifyContent: 'center' },
   avatarText: { fontFamily: Fonts.section, fontSize: 16, color: Colors.ink },
