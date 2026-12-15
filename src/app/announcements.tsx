@@ -71,7 +71,7 @@ const styles = StyleSheet.create({
   title: { paddingTop: 20, paddingHorizontal: 8 },
   empty: { marginTop: 24, paddingHorizontal: 8 },
   list: { marginTop: 20, gap: 12 },
-  card: { borderRadius: 24, paddingVertical: 16, paddingHorizontal: 18, gap: 8 },
+  card: { borderRadius: 24, paddingVertical: 16, paddingHorizontal: 18, gap: 8, borderWidth: 1.5, borderColor: Colors.line },
   cardTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   who: { fontFamily: Fonts.strong, fontSize: 14, color: Colors.ink },
   bodyText: { fontFamily: Fonts.body, fontSize: 16, lineHeight: 24, color: Colors.ink },

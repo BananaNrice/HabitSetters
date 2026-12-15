@@ -6,11 +6,14 @@ import { Alert, Image, ScrollView, StyleSheet, Text, TextInput, View } from 'rea
 
 import { Colors, Fonts, Type } from '@/constants/theme';
 import { useAuth } from '@/lib/auth';
+import { blockMember } from '@/lib/blocks';
 import {
   deleteFeedPost, dismissReports, EMOJIS, loadFeed, loadReactions, loadReportCounts, MAX_FEED_PHOTOS, reportPost,
   sendFeedPost, toggleReaction, type FeedPost, type Reactions,
 } from '@/lib/feed';
+import { useDraft } from '@/lib/drafts';
 import { initials } from '@/lib/member-data';
+import { removeMember, REMOVE_WARNING } from '@/lib/moderation';
 import { pickPhotos, usePhotoUrls, FEED_BUCKET, type PickedPhoto } from '@/lib/photos';
 import { openLink } from '@/lib/posts';
 import { supabase } from '@/lib/supabase';
@@ -33,7 +36,7 @@ export function Feed({ coach }: { coach: boolean }) {
   const [reports, setReports] = useState<Record<string, number>>({});
   const [reportedOnly, setReportedOnly] = useState(false);
   const [picking, setPicking] = useState<string | null>(null);
-  const [draft, setDraft] = useState('');
+  const [draft, setDraft] = useDraft(`feed:${userId}`);
   const [photos, setPhotos] = useState<PickedPhoto[]>([]);
   const [replyTo, setReplyTo] = useState<FeedPost | null>(null);
   const [sending, setSending] = useState(false);
@@ -134,6 +137,30 @@ export function Feed({ coach }: { coach: boolean }) {
           ]),
       });
     }
+    if (!mine && !post.authorIsCoach) {
+      const first = post.authorName.split(' ')[0];
+      buttons.push({
+        text: `Block ${first}`,
+        style: 'destructive',
+        onPress: () =>
+          Alert.alert(`Block ${post.authorName}?`, 'You will no longer see their posts. They are not told. You can unblock them in Settings.', [
+            { text: 'Cancel', style: 'cancel' },
+            {
+              text: 'Block',
+              style: 'destructive',
+              onPress: async () => {
+                try {
+                  await blockMember(supabase!, post.authorId);
+                  if (replyTo?.authorId === post.authorId) setReplyTo(null);
+                  await refresh();
+                } catch {
+                  setProblem('Could not block that member. Try again.');
+                }
+              },
+            },
+          ]),
+      });
+    }
     if (coach && reports[post.id]) {
       buttons.push({
         text: 'Dismiss reports',
@@ -145,6 +172,30 @@ export function Feed({ coach }: { coach: boolean }) {
             setProblem('Could not clear the reports.');
           }
         },
+      });
+    }
+    if (coach && !mine && !post.authorIsCoach) {
+      const first = post.authorName.split(' ')[0];
+      buttons.push({
+        text: `Remove ${first} from the community`,
+        style: 'destructive',
+        onPress: () =>
+          Alert.alert(`Remove ${post.authorName}?`, REMOVE_WARNING, [
+            { text: 'Cancel', style: 'cancel' },
+            {
+              text: 'Remove',
+              style: 'destructive',
+              onPress: async () => {
+                try {
+                  await removeMember(supabase!, post.authorId);
+                  if (replyTo?.authorId === post.authorId) setReplyTo(null);
+                  await refresh();
+                } catch {
+                  setProblem('Could not remove that member. Try again.');
+                }
+              },
+            },
+          ]),
       });
     }
     if (mine || coach) {
@@ -329,7 +380,7 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   list: { paddingVertical: 12, paddingHorizontal: 4, gap: 12, flexGrow: 1 },
   empty: { paddingTop: 32, paddingHorizontal: 4 },
-  post: { borderRadius: 24, paddingVertical: 14, paddingHorizontal: 16, gap: 10, backgroundColor: Colors.mist },
+  post: { borderRadius: 24, paddingVertical: 14, paddingHorizontal: 16, gap: 10, backgroundColor: Colors.mist, borderWidth: 1.5, borderColor: Colors.line },
   head: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   avatar: { width: 40, height: 40, borderRadius: 20, backgroundColor: Colors.pill, alignItems: 'center', justifyContent: 'center' },
   avatarText: { fontFamily: Fonts.section, fontSize: 16, color: Colors.ink },
@@ -364,8 +415,8 @@ const styles = StyleSheet.create({
   thumbWrap: { width: 72, height: 72 },
   thumb: { width: 72, height: 72, borderRadius: 14 },
   thumbX: { position: 'absolute', top: -6, right: -6, width: 28, height: 28, borderRadius: 14, backgroundColor: Colors.ink, alignItems: 'center', justifyContent: 'center' },
-  composer: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, paddingTop: 8 },
-  add: { width: 52, height: 52, borderRadius: 26 },
-  input: { flex: 1, minHeight: 52, maxHeight: 120, borderWidth: 1.5, borderColor: Colors.line, borderRadius: 26, paddingHorizontal: 20, paddingTop: 14, paddingBottom: 14, fontFamily: Fonts.body, fontSize: 16, backgroundColor: Colors.field, color: Colors.ink },
-  send: { width: 52, height: 52, borderRadius: 26, backgroundColor: Colors.ink, alignItems: 'center', justifyContent: 'center' },
+  composer: { flexDirection: 'row', alignItems: 'flex-end', gap: 6, padding: 6, marginTop: 8, marginBottom: 8, borderRadius: 32, backgroundColor: Colors.white, borderWidth: 1.5, borderColor: Colors.line },
+  add: { width: 48, height: 48, borderRadius: 24 },
+  input: { flex: 1, minHeight: 48, maxHeight: 120, borderRadius: 24, paddingHorizontal: 14, paddingTop: 13, paddingBottom: 13, fontFamily: Fonts.body, fontSize: 16, color: Colors.ink },
+  send: { width: 48, height: 48, borderRadius: 24, backgroundColor: Colors.ink, alignItems: 'center', justifyContent: 'center' },
 });

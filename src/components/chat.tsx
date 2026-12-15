@@ -15,6 +15,7 @@ import { useKeyboardPadding } from '@/lib/use-keyboard-padding';
 import { useViewMode } from '@/lib/view-mode';
 
 import { AdminHeader } from './admin-ui';
+import { useDraft } from '@/lib/drafts';
 import { Feed } from './feed';
 import { Icon } from './icons';
 import { PressableScale } from './pressable-scale';
@@ -43,13 +44,13 @@ export function Chat({ coach }: { coach: boolean }) {
   const [people, setPeople] = useState<{ threads: Thread[]; others: Chatter[] }>({ threads: [], others: [] });
   const [picked, setPicked] = useState<Chatter | null>(null);
   const [choosing, setChoosing] = useState(false);
-  const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
   const [problem, setProblem] = useState('');
   const scroller = useRef<{ scrollToEnd: (options?: { animated?: boolean }) => void } | null>(null);
 
   const active = coach ? (picked ?? (people.threads[0] ? { memberId: people.threads[0].memberId, name: people.threads[0].name } : null)) : userId ? { memberId: userId, name: 'Coach' } : null;
   const activeId = active?.memberId ?? '';
+  const [draft, setDraft] = useDraft(`chat:${userId}:${activeId}`);
 
   const refresh = useCallback(async () => {
     if (!supabase || !userId) return;
@@ -99,15 +100,15 @@ export function Chat({ coach }: { coach: boolean }) {
   ];
 
   return (
-    <SafeAreaView style={styles.fill}>
+    <SafeAreaView edges={['top', 'left', 'right']} style={styles.fill}>
       <View ref={keyboardRef} collapsable={false} style={styles.fill}>
-        <View style={[styles.page, { paddingBottom: 12 + keyboardPadding }]}>
+        <View style={[styles.page, { paddingBottom: 4 + keyboardPadding }]}>
           {coach ? (
             <AdminHeader name={name} onMemberView={() => setAdminView(false)} />
           ) : (
             <View style={styles.top}>
-              <Heading>chat.</Heading>
               <Logo size={36} />
+              <Heading>chat.</Heading>
             </View>
           )}
           {coach ? <Heading style={styles.coachTitle}>chat.</Heading> : null}
@@ -251,7 +252,7 @@ function EmptyChat({ body }: { body: string }) {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  page: { flex: 1, paddingHorizontal: 20, paddingTop: 12, paddingBottom: 12 },
+  page: { flex: 1, paddingHorizontal: 20, paddingTop: 12, paddingBottom: 4 },
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 8, paddingTop: 4 },
   coachTitle: { paddingHorizontal: 8, paddingTop: 16 },
   segment: { flexDirection: 'row', gap: 4, padding: 4, borderRadius: 28, backgroundColor: Colors.pill, marginTop: 16, marginBottom: 14 },
@@ -267,12 +268,12 @@ const styles = StyleSheet.create({
   feedEmpty: { justifyContent: 'flex-start' },
   day: { alignSelf: 'center', fontFamily: Fonts.strong, fontSize: 12, letterSpacing: 0.7, textTransform: 'uppercase', color: Colors.muted, marginVertical: 6 },
   bubble: { maxWidth: '82%', paddingVertical: 12, paddingHorizontal: 16, marginBottom: 8 },
-  theirs: { alignSelf: 'flex-start', backgroundColor: Colors.pill, borderTopLeftRadius: 22, borderTopRightRadius: 22, borderBottomRightRadius: 22, borderBottomLeftRadius: 6 },
-  mine: { alignSelf: 'flex-end', backgroundColor: Colors.gold, borderTopLeftRadius: 22, borderTopRightRadius: 22, borderBottomLeftRadius: 22, borderBottomRightRadius: 6 },
+  theirs: { alignSelf: 'flex-start', backgroundColor: Colors.pill, borderWidth: 1.5, borderColor: Colors.line, borderTopLeftRadius: 22, borderTopRightRadius: 22, borderBottomRightRadius: 22, borderBottomLeftRadius: 6 },
+  mine: { alignSelf: 'flex-end', backgroundColor: Colors.gold, borderWidth: 1.5, borderColor: Colors.ink, borderTopLeftRadius: 22, borderTopRightRadius: 22, borderBottomLeftRadius: 22, borderBottomRightRadius: 6 },
   bubbleText: { fontFamily: Fonts.body, fontSize: 16, lineHeight: 24, color: Colors.ink },
-  composer: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, paddingTop: 8 },
-  input: { flex: 1, minHeight: 52, maxHeight: 120, borderWidth: 1.5, borderColor: Colors.line, borderRadius: 26, paddingHorizontal: 20, paddingTop: 14, paddingBottom: 14, fontFamily: Fonts.body, fontSize: 16, backgroundColor: Colors.field, color: Colors.ink },
-  send: { width: 52, height: 52, borderRadius: 26, backgroundColor: Colors.ink, alignItems: 'center', justifyContent: 'center' },
+  composer: { flexDirection: 'row', alignItems: 'flex-end', gap: 6, padding: 6, marginTop: 8, marginBottom: 8, borderRadius: 32, backgroundColor: Colors.white, borderWidth: 1.5, borderColor: Colors.line },
+  input: { flex: 1, minHeight: 48, maxHeight: 120, borderRadius: 24, paddingHorizontal: 14, paddingTop: 13, paddingBottom: 13, fontFamily: Fonts.body, fontSize: 16, color: Colors.ink },
+  send: { width: 48, height: 48, borderRadius: 24, backgroundColor: Colors.ink, alignItems: 'center', justifyContent: 'center' },
   note: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingTop: 8, paddingBottom: 4 },
   noteText: { fontFamily: Fonts.medium, fontSize: 14, color: Colors.muted },
   list: { gap: 8 },

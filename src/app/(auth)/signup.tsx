@@ -48,6 +48,9 @@ export default function SignUp() {
         <View>
           <Label>Your choices</Label>
           <Checkbox checked={terms} onToggle={() => setTerms(!terms)} label="I agree to the Terms and Privacy Policy, and I confirm I’m 18 or older. (required)" />
+          <Text style={styles.docs}>
+            Read the <Text accessibilityRole="link" style={Type.small} onPress={() => router.push({ pathname: '/legal', params: { doc: 'terms' } })}>Terms</Text>, <Text accessibilityRole="link" style={Type.small} onPress={() => router.push({ pathname: '/legal', params: { doc: 'privacy' } })}>Privacy Policy</Text> and <Text accessibilityRole="link" style={Type.small} onPress={() => router.push({ pathname: '/legal', params: { doc: 'guidelines' } })}>Community guidelines</Text>.
+          </Text>
           <Detail style={styles.notice}>We collect your name, email and date of birth to run your membership. Only you and Coach Cher see your answers. We never sell your information.</Detail>
           <Checkbox checked={marketing} onToggle={() => setMarketing(!marketing)} label="Email me tips and HABITSETTERS news. (optional, unsubscribe anytime)" />
         </View>
@@ -66,6 +69,7 @@ export default function SignUp() {
 
 const styles = StyleSheet.create({
   form: { marginTop: 24, paddingHorizontal: 8, gap: 16 },
+  docs: { ...Type.detail, paddingLeft: 36, marginTop: 2, marginBottom: 6 },
   notice: { paddingLeft: 36, marginBottom: 6 },
   hint: { ...Type.detail, textAlign: 'center', lineHeight: 44 },
   switch: { ...Type.detail, textAlign: 'center' },

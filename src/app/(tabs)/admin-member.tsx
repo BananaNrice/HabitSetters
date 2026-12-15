@@ -1,10 +1,11 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Alert, StyleSheet, Text, View } from 'react-native';
 
-import { IconButton, Body, Card, Heading, Screen, Section } from '@/components/ui';
+import { Button, IconButton, Body, Card, Heading, Screen, Section } from '@/components/ui';
 import { Colors, Fonts, Type } from '@/constants/theme';
 import { SUPPORT_STYLES, initials } from '@/lib/member-data';
+import { removeMember, REMOVE_WARNING } from '@/lib/moderation';
 import { loadAdminMember } from '@/lib/remote';
 import { useStacks } from '@/lib/stack-data';
 import { supabase } from '@/lib/supabase';
@@ -37,6 +38,25 @@ export default function AdminMember() {
         .catch(() => setProblem('Could not load this member. Check your connection and try again.'));
     }, [id, isCoach]),
   );
+
+  function remove() {
+    if (!supabase || !id || !person) return;
+    Alert.alert(`Remove ${person.display_name}?`, REMOVE_WARNING, [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Remove',
+        style: 'destructive',
+        onPress: async () => {
+          try {
+            await removeMember(supabase!, id);
+            router.back();
+          } catch {
+            setProblem('Could not remove this member. Try again.');
+          }
+        },
+      },
+    ]);
+  }
 
   const person = loaded?.profile;
   const first = person?.display_name.split(' ')[0] ?? 'They';
@@ -111,6 +131,8 @@ export default function AdminMember() {
               </Text>
             </View>
           ) : null}
+
+          <Button label="Remove from the community" variant="text" danger onPress={remove} style={styles.remove} />
         </>
       ) : null}
     </Screen>
@@ -127,6 +149,7 @@ function Tile({ value, label, dark }: { value: number | string; label: string; d
 }
 
 const styles = StyleSheet.create({
+  remove: { marginTop: 24 },
   flex: { flex: 1, gap: 2 },
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   badge: { ...Type.small, backgroundColor: Colors.gold, color: Colors.ink, paddingVertical: 10, paddingHorizontal: 18, borderRadius: 22, overflow: 'hidden' },
