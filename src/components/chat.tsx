@@ -99,9 +99,9 @@ export function Chat({ coach }: { coach: boolean }) {
   ];
 
   return (
-    <SafeAreaView style={styles.fill}>
+    <SafeAreaView edges={['top', 'left', 'right']} style={styles.fill}>
       <View ref={keyboardRef} collapsable={false} style={styles.fill}>
-        <View style={[styles.page, { paddingBottom: 12 + keyboardPadding }]}>
+        <View style={[styles.page, { paddingBottom: 4 + keyboardPadding }]}>
           {coach ? (
             <AdminHeader name={name} onMemberView={() => setAdminView(false)} />
           ) : (
@@ -251,7 +251,7 @@ function EmptyChat({ body }: { body: string }) {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  page: { flex: 1, paddingHorizontal: 20, paddingTop: 12, paddingBottom: 12 },
+  page: { flex: 1, paddingHorizontal: 20, paddingTop: 12, paddingBottom: 4 },
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 8, paddingTop: 4 },
   coachTitle: { paddingHorizontal: 8, paddingTop: 16 },
   segment: { flexDirection: 'row', gap: 4, padding: 4, borderRadius: 28, backgroundColor: Colors.pill, marginTop: 16, marginBottom: 14 },
