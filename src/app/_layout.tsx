@@ -101,8 +101,6 @@ function Navigator() {
         <Stack.Screen name="next-stack" />
         <Stack.Screen name="announcements" />
       </Stack.Protected>
-      {/* Last on purpose: the app opens on the first screen that is allowed, and that must never be this page. */}
-      <Stack.Screen name="legal" />
     </Stack>
   );
 }

@@ -5,8 +5,8 @@ import { Body, Detail, Heading, Screen, TopBar } from '@/components/ui';
 import { Type } from '@/constants/theme';
 import { LEGAL, TITLES, UPDATED, type LegalDoc } from '@/lib/legal-text';
 
-// Reachable before and after sign-in, so the sign-up screen can link to it.
-export default function Legal() {
+// One page for both places it is opened from: the sign-up flow and Settings. Each has its own route file.
+export function LegalPage() {
   const { doc } = useLocalSearchParams<{ doc?: string }>();
   const which: LegalDoc = doc === 'terms' || doc === 'guidelines' ? doc : 'privacy';
   return (
