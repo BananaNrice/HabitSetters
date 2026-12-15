@@ -13,6 +13,7 @@ import {
 } from '@/lib/feed';
 import { useDraft } from '@/lib/drafts';
 import { initials } from '@/lib/member-data';
+import { removeMember, REMOVE_WARNING } from '@/lib/moderation';
 import { pickPhotos, usePhotoUrls, FEED_BUCKET, type PickedPhoto } from '@/lib/photos';
 import { openLink } from '@/lib/posts';
 import { supabase } from '@/lib/supabase';
@@ -171,6 +172,30 @@ export function Feed({ coach }: { coach: boolean }) {
             setProblem('Could not clear the reports.');
           }
         },
+      });
+    }
+    if (coach && !mine && !post.authorIsCoach) {
+      const first = post.authorName.split(' ')[0];
+      buttons.push({
+        text: `Remove ${first} from the community`,
+        style: 'destructive',
+        onPress: () =>
+          Alert.alert(`Remove ${post.authorName}?`, REMOVE_WARNING, [
+            { text: 'Cancel', style: 'cancel' },
+            {
+              text: 'Remove',
+              style: 'destructive',
+              onPress: async () => {
+                try {
+                  await removeMember(supabase!, post.authorId);
+                  if (replyTo?.authorId === post.authorId) setReplyTo(null);
+                  await refresh();
+                } catch {
+                  setProblem('Could not remove that member. Try again.');
+                }
+              },
+            },
+          ]),
       });
     }
     if (mine || coach) {

@@ -43,6 +43,10 @@ export function useNotifications() {
     if (Platform.OS === 'web') return;
     const open = (kind: unknown, to: unknown) => {
       if (kind === 'announcement') router.push('/community');
+      if (kind === 'report') {
+        setAdminView(true);
+        router.push('/admin-messages');
+      }
       if (kind === 'message') {
         if (to === 'coach') {
           setAdminView(true);
