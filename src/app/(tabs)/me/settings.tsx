@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Linking, StyleSheet, Text, View } from 'react-native';
 
 import { Rise } from '@/components/rise';
 import { Button, Detail, Footer, Heading, IconButton, Logo, Row, RowGroup, Screen, SwitchCard } from '@/components/ui';
@@ -10,6 +10,7 @@ import { Icon } from '@/components/icons';
 import { useAuth } from '@/lib/auth';
 import { loadPrefs, savePrefs, type PushPrefs } from '@/lib/notifications';
 import { supabase } from '@/lib/supabase';
+import { supportUrl } from '@/lib/support';
 import { useStacks } from '@/lib/stack-data';
 import { useViewMode } from '@/lib/view-mode';
 
@@ -82,6 +83,8 @@ export default function Settings() {
         <Text accessibilityRole="header" style={styles.group}>Support</Text>
         <RowGroup>
           <Row label="Community guidelines" />
+          <Row label="Blocked members" onPress={() => router.push('/me/blocked')} />
+          <Row label="Contact support" onPress={() => Linking.openURL(supportUrl()).catch(() => setError('Could not open your email app.'))} />
           <Row label="Privacy" onPress={() => router.push('/me/privacy')} last />
         </RowGroup>
       </Rise>

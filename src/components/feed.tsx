@@ -6,6 +6,7 @@ import { Alert, Image, ScrollView, StyleSheet, Text, TextInput, View } from 'rea
 
 import { Colors, Fonts, Type } from '@/constants/theme';
 import { useAuth } from '@/lib/auth';
+import { blockMember } from '@/lib/blocks';
 import {
   deleteFeedPost, dismissReports, EMOJIS, loadFeed, loadReactions, loadReportCounts, MAX_FEED_PHOTOS, reportPost,
   sendFeedPost, toggleReaction, type FeedPost, type Reactions,
@@ -128,6 +129,30 @@ export function Feed({ coach }: { coach: boolean }) {
                   refresh();
                 } catch {
                   setProblem('Could not send that report. Try again.');
+                }
+              },
+            },
+          ]),
+      });
+    }
+    if (!mine && !post.authorIsCoach) {
+      const first = post.authorName.split(' ')[0];
+      buttons.push({
+        text: `Block ${first}`,
+        style: 'destructive',
+        onPress: () =>
+          Alert.alert(`Block ${post.authorName}?`, 'You will no longer see their posts. They are not told. You can unblock them in Settings.', [
+            { text: 'Cancel', style: 'cancel' },
+            {
+              text: 'Block',
+              style: 'destructive',
+              onPress: async () => {
+                try {
+                  await blockMember(supabase!, post.authorId);
+                  if (replyTo?.authorId === post.authorId) setReplyTo(null);
+                  await refresh();
+                } catch {
+                  setProblem('Could not block that member. Try again.');
                 }
               },
             },
