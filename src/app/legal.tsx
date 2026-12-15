@@ -11,7 +11,7 @@ export default function Legal() {
   const which: LegalDoc = doc === 'terms' || doc === 'guidelines' ? doc : 'privacy';
   return (
     <Screen>
-      <TopBar onBack={() => router.back()} />
+      <TopBar onBack={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
       <Heading style={styles.title}>{TITLES[which]}</Heading>
       <Detail style={styles.updated}>Last updated {UPDATED}</Detail>
       {LEGAL[which].map((section) => (
