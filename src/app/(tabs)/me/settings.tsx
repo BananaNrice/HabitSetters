@@ -83,7 +83,7 @@ export default function Settings() {
       <Rise index={4}>
         <Text accessibilityRole="header" style={styles.group}>Support</Text>
         <RowGroup>
-          <Row label="Community guidelines" onPress={() => router.push({ pathname: '/legal', params: { doc: 'guidelines' } })} />
+          <Row label="Community guidelines" onPress={() => router.push({ pathname: '/me/legal', params: { doc: 'guidelines' } })} />
           <Row label="Blocked members" onPress={() => router.push('/me/blocked')} />
           <Row label="Contact support" onPress={() => Linking.openURL(supportUrl()).catch(() => setError('Could not open your email app.'))} />
           <Row label="Privacy" onPress={() => router.push('/me/privacy')} last />
