@@ -9,9 +9,14 @@ import { LEGAL, TITLES, UPDATED, type LegalDoc } from '@/lib/legal-text';
 export function LegalPage() {
   const { doc } = useLocalSearchParams<{ doc?: string }>();
   const which: LegalDoc = doc === 'terms' || doc === 'guidelines' ? doc : 'privacy';
+  return <LegalDocument doc={which} onBack={() => (router.canGoBack() ? router.back() : router.replace('/'))} />;
+}
+
+// Also opened straight from the Join screen, which can show before the app's navigator exists.
+export function LegalDocument({ doc: which, onBack }: { doc: LegalDoc; onBack: () => void }) {
   return (
     <Screen>
-      <TopBar onBack={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
+      <TopBar onBack={onBack} />
       <Heading style={styles.title}>{TITLES[which]}</Heading>
       <Detail style={styles.updated}>Last updated {UPDATED}</Detail>
       {LEGAL[which].map((section) => (

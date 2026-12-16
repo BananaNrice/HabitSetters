@@ -7,7 +7,7 @@ import { sampleStack } from '../src/lib/sample-stack';
 import { nextTime, planReminders, reminderTimes } from '../src/lib/reminders';
 import { countStackedDays, isReflectDay } from '../src/lib/stack';
 import { checkDob, checkPassword, dobToIso, formatDob } from '../src/lib/validation';
-import { hasMemberEntitlement, paymentsSwitchedOn } from '../src/lib/membership-entitlement';
+import { hasMemberEntitlement, paymentsSwitchedOn, periodWords, pickMemberPackage, purchaseFailure } from '../src/lib/membership-entitlement';
 
 const now = new Date(2026, 11, 3);
 
@@ -275,4 +275,29 @@ test('member entitlement is read from active entitlements only', () => {
   assert.equal(hasMemberEntitlement({ entitlements: { active: { member: {} } } }), true);
   assert.equal(hasMemberEntitlement({ entitlements: { active: {} } }), false);
   assert.equal(hasMemberEntitlement(null), false);
+});
+
+test('the membership sells the annual package, or the first one when no annual one is set up', () => {
+  const annual = { packageType: 'ANNUAL', id: 'a' };
+  const monthly = { packageType: 'MONTHLY', id: 'm' };
+  assert.equal(pickMemberPackage({ annual, availablePackages: [monthly, annual] }), annual);
+  assert.equal(pickMemberPackage({ annual: null, availablePackages: [monthly] }), monthly);
+  assert.equal(pickMemberPackage({ annual: null, availablePackages: [] }), null);
+  assert.equal(pickMemberPackage(null), null);
+});
+
+test('store periods read as words', () => {
+  assert.equal(periodWords('P1Y'), 'year');
+  assert.equal(periodWords('P1M'), 'month');
+  assert.equal(periodWords('P3M'), '3 months');
+  assert.equal(periodWords(null), null);
+  assert.equal(periodWords('weird'), null);
+});
+
+test('a failed purchase is sorted into cancelled, pending or failed', () => {
+  assert.equal(purchaseFailure({ code: '1' }), 'cancelled');
+  assert.equal(purchaseFailure({ code: '2', userCancelled: true }), 'cancelled');
+  assert.equal(purchaseFailure({ code: '20' }), 'pending');
+  assert.equal(purchaseFailure({ code: '10' }), 'failed');
+  assert.equal(purchaseFailure(new Error('boom')), 'failed');
 });
