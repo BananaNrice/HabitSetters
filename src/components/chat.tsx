@@ -1,4 +1,6 @@
-// The Community screen: the Feed, and the Individual chat between a member and the coach (a coach picks a member).
+// The Community screen: the Feed, and Individual chats. A coach picks a member to talk to.
+// A member's chats are with other members; the plus button lists everyone in the community,
+// with the coach last, so members can still reach Coach Cher without her being the default.
 // Announcements live behind the bell on Today; the coach writes them on the admin Content page.
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
@@ -6,7 +8,10 @@ import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Colors, Fonts, Type } from '@/constants/theme';
-import { loadThread, loadThreads, sendMessage, type Message, type Thread } from '@/lib/chat';
+import {
+  loadCommunityMembers, loadMemberChats, loadMemberThread, loadThread, loadThreads, sendMemberMessage, sendMessage,
+  type Message, type Person as CommunityPerson, type Thread,
+} from '@/lib/chat';
 import { initials } from '@/lib/member-data';
 import { useAuth } from '@/lib/auth';
 import { supabase } from '@/lib/supabase';
@@ -22,7 +27,7 @@ import { PressableScale } from './pressable-scale';
 import { Heading, Logo } from './ui';
 
 type Tab = 'feed' | 'individual';
-type Chatter = { memberId: string; name: string };
+type Chatter = { memberId: string; name: string; isCoach?: boolean };
 
 const day = (iso: string) => new Date(iso).toLocaleDateString('en-CA');
 const short = (iso: string) => new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
@@ -44,28 +49,58 @@ export function Chat({ coach }: { coach: boolean }) {
   const [people, setPeople] = useState<{ threads: Thread[]; others: Chatter[] }>({ threads: [], others: [] });
   const [picked, setPicked] = useState<Chatter | null>(null);
   const [choosing, setChoosing] = useState(false);
+  // Member view only: chats with other members, whether a coach thread exists, and everyone to pick from.
+  const [memberChats, setMemberChats] = useState<Chatter[]>([]);
+  const [hasCoachChat, setHasCoachChat] = useState(false);
+  const [everyone, setEveryone] = useState<CommunityPerson[] | null>(null);
   const [sending, setSending] = useState(false);
   const [problem, setProblem] = useState('');
   const scroller = useRef<{ scrollToEnd: (options?: { animated?: boolean }) => void } | null>(null);
 
-  const active = coach ? (picked ?? (people.threads[0] ? { memberId: people.threads[0].memberId, name: people.threads[0].name } : null)) : userId ? { memberId: userId, name: 'Coach' } : null;
-  const activeId = active?.memberId ?? '';
+  const coachChat: Chatter | null = userId ? { memberId: userId, name: 'Coach', isCoach: true } : null;
+  const active: Chatter | null = coach
+    ? (picked ?? (people.threads[0] ? { memberId: people.threads[0].memberId, name: people.threads[0].name } : null))
+    : (picked ?? memberChats[0] ?? (hasCoachChat ? coachChat : null));
+  // A member's coach thread is keyed by their own id, the same as before member chats existed.
+  const activeId = coach
+    ? (picked?.memberId ?? people.threads[0]?.memberId ?? '')
+    : (picked?.memberId ?? memberChats[0]?.memberId ?? (hasCoachChat ? userId : ''));
+  const withCoach = !coach && activeId !== '' && activeId === userId;
   const [draft, setDraft] = useDraft(`chat:${userId}:${activeId}`);
 
   const refresh = useCallback(async () => {
     if (!supabase || !userId) return;
     try {
-      const found = await Promise.all([
-        coach ? loadThreads(supabase, userId) : Promise.resolve(null),
-        activeId ? loadThread(supabase, activeId) : Promise.resolve([] as Message[]),
-      ]);
-      if (found[0]) setPeople(found[0]);
-      setThread(found[1]);
+      if (coach) {
+        const [found, messages] = await Promise.all([
+          loadThreads(supabase, userId),
+          activeId ? loadThread(supabase, activeId) : Promise.resolve([] as Message[]),
+        ]);
+        setPeople(found);
+        setThread(messages);
+      } else {
+        const [chats, coachMessages] = await Promise.all([loadMemberChats(supabase), loadThread(supabase, userId)]);
+        setMemberChats(chats.map((c) => ({ memberId: c.memberId, name: c.name })));
+        setHasCoachChat(coachMessages.length > 0);
+        if (withCoach) setThread(coachMessages);
+        else setThread(activeId ? await loadMemberThread(supabase, userId, activeId) : []);
+      }
       setProblem('');
     } catch {
       setProblem('Could not load messages. Check your connection.');
     }
-  }, [coach, userId, activeId]);
+  }, [coach, userId, activeId, withCoach]);
+
+  async function openPicker() {
+    const opening = !choosing;
+    setChoosing(opening);
+    if (!opening || coach || !supabase) return;
+    try {
+      setEveryone(await loadCommunityMembers(supabase));
+    } catch {
+      setProblem('Could not load the community. Check your connection.');
+    }
+  }
 
   useFocusEffect(
     useCallback(() => {
@@ -81,7 +116,8 @@ export function Chat({ coach }: { coach: boolean }) {
     if (tab === 'individual' && !activeId) return;
     setSending(true);
     try {
-      await sendMessage(supabase, activeId, body);
+      if (coach || withCoach) await sendMessage(supabase, activeId, body);
+      else await sendMemberMessage(supabase, activeId, body);
       setDraft('');
       setProblem('');
       await refresh();
@@ -94,10 +130,11 @@ export function Chat({ coach }: { coach: boolean }) {
 
   const canWrite = tab === 'individual' && Boolean(activeId);
   const empty = thread?.length === 0 && !choosing;
-  const chips: Chatter[] = [
-    ...people.threads.map((t) => ({ memberId: t.memberId, name: t.name })),
-    ...(picked && !people.threads.some((t) => t.memberId === picked.memberId) ? [picked] : []),
-  ];
+  const listed: Chatter[] = coach
+    ? people.threads.map((t) => ({ memberId: t.memberId, name: t.name }))
+    : [...memberChats, ...(hasCoachChat && coachChat ? [coachChat] : [])];
+  const chips: Chatter[] = [...listed, ...(picked && !listed.some((t) => t.memberId === picked.memberId) ? [picked] : [])];
+  const firstName = (c: Chatter | null) => (c?.isCoach ? 'your coach' : (c?.name.split(' ')[0] ?? ''));
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.fill}>
@@ -126,25 +163,18 @@ export function Chat({ coach }: { coach: boolean }) {
             ))}
           </View>
 
-          {tab === 'individual' && coach ? (
+          {tab === 'individual' ? (
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.people} contentContainerStyle={styles.peopleRow}>
               {chips.map((p) => (
-                <Person key={p.memberId} label={p.name.split(' ')[0]} initialsOf={p.name} selected={!choosing && p.memberId === activeId} onPress={() => { setPicked(p); setChoosing(false); }} />
+                <Person key={p.memberId} label={p.isCoach ? 'Coach' : p.name.split(' ')[0]} initialsOf={p.name} selected={!choosing && p.memberId === activeId} onPress={() => { setPicked(p); setChoosing(false); }} />
               ))}
-              <PressableScale accessibilityRole="button" accessibilityLabel="Start a new chat" onPress={() => setChoosing((c) => !c)} style={styles.person}>
+              <PressableScale accessibilityRole="button" accessibilityLabel="Start a new chat" onPress={openPicker} style={styles.person}>
                 <View style={[styles.circle, { backgroundColor: Colors.ink }]}>
                   <Icon name="plus" size={22} color={Colors.white} />
                 </View>
                 <Text style={styles.personName}>New</Text>
               </PressableScale>
             </ScrollView>
-          ) : null}
-          {tab === 'individual' && !coach ? (
-            <View style={styles.people}>
-              <View style={styles.peopleRow}>
-                <Person label="Coach" initialsOf="Coach" selected onPress={() => undefined} />
-              </View>
-            </View>
           ) : null}
 
           {tab === 'feed' ? (
@@ -173,8 +203,29 @@ export function Chat({ coach }: { coach: boolean }) {
                   </PressableScale>
                 ))}
               </View>
+            ) : tab === 'individual' && !coach && choosing ? (
+              <View style={styles.list}>
+                <Text style={Type.small}>Start a chat with</Text>
+                {everyone === null ? <Text style={Type.detail}>Loading…</Text> : null}
+                {everyone?.length === 0 ? <Text style={Type.detail}>No other members yet.</Text> : null}
+                {(everyone ?? []).map((p) => (
+                  <PressableScale
+                    key={p.memberId}
+                    accessibilityRole="button"
+                    accessibilityLabel={p.isCoach ? `${p.name}, Coach` : p.name}
+                    onPress={() => { setPicked(p.isCoach && coachChat ? coachChat : p); setChoosing(false); }}
+                    style={styles.pick}>
+                    <View style={styles.pickRow}>
+                      <Text numberOfLines={1} style={[Type.title, styles.pickName]}>{p.name}</Text>
+                      {p.isCoach ? <Text style={styles.coachTag}>Coach</Text> : null}
+                    </View>
+                  </PressableScale>
+                ))}
+              </View>
+            ) : !active ? (
+              <EmptyChat body="Tap the plus button to message someone in the community." />
             ) : empty ? (
-              <EmptyChat body={coach ? 'Send the first message below.' : 'Say hello to your coach below.'} />
+              <EmptyChat body={coach ? 'Send the first message below.' : `Say hello to ${firstName(active)} below.`} />
             ) : (
               (thread ?? []).map((m, i, all) => {
                 const mine = m.senderId === userId;
@@ -193,8 +244,8 @@ export function Chat({ coach }: { coach: boolean }) {
           {canWrite && !(tab === 'individual' && choosing) ? (
             <View style={styles.composer}>
               <TextInput
-                accessibilityLabel={`Message ${coach ? (active?.name ?? '') : 'your coach'}`}
-                placeholder={`Message ${coach ? (active?.name.split(' ')[0] ?? '') : 'your coach'}`}
+                accessibilityLabel={`Message ${coach ? (active?.name ?? '') : withCoach ? 'your coach' : (active?.name ?? '')}`}
+                placeholder={`Message ${firstName(active)}`}
                 placeholderTextColor={Colors.line}
                 value={draft}
                 onChangeText={setDraft}
@@ -278,6 +329,9 @@ const styles = StyleSheet.create({
   noteText: { fontFamily: Fonts.medium, fontSize: 14, color: Colors.muted },
   list: { gap: 8 },
   pick: { minHeight: 52, justifyContent: 'center', paddingHorizontal: 18, borderRadius: 20, backgroundColor: Colors.mist },
+  pickRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  pickName: { flexShrink: 1 },
+  coachTag: { overflow: 'hidden', backgroundColor: Colors.gold, color: Colors.ink, fontFamily: Fonts.strong, fontSize: 13, paddingVertical: 2, paddingHorizontal: 8, borderRadius: 8 },
   empty: { alignItems: 'stretch' },
   art: { alignSelf: 'center', width: 260, alignItems: 'center', gap: 14, marginTop: 24 },
   dash: { height: 34, borderRadius: 17, borderWidth: 2, borderStyle: 'dashed', borderColor: Colors.line },

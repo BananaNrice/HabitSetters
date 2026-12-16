@@ -115,7 +115,7 @@ const privacy: LegalSection[] = [
     paragraphs: [
       'Account: your name, email, date of birth and password (stored securely, never readable by us).',
       'Your practice: the tasks you check off, reminders you set, your why, your support style, your reflections and photos, your monthly check-in and reflection answers.',
-      'Community: posts, replies, reactions, reports, messages with your coach, and links you share (we fetch the page title and picture to show a preview).',
+      'Community: posts, replies, reactions, reports, messages with your coach and private messages with other members, and links you share (we fetch the page title and picture to show a preview).',
       'Device: a notification token so we can send reminders and alerts you choose. Payment details are handled by Apple, and we never see your card.',
     ],
   },

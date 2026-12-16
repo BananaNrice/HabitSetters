@@ -342,3 +342,52 @@ test('dummy data script builds six members and can be run twice', async () => {
   await db.exec(`delete from auth.users where email like '%@dummy.habitsetters.test'`);
   assert.equal(await count(`select 1 from public.check_ins where user_id::text like 'd0000000%'`), 0);
 });
+
+test('members can message each other privately, never someone blocked, and the coach is listed last', async () => {
+  const [M1, M2, M3] = ['00000000-0000-0000-0000-00000000001a', '00000000-0000-0000-0000-00000000001b', '00000000-0000-0000-0000-00000000001c'];
+  for (const [id, name] of [[M1, 'Chat One'], [M2, 'Chat Two'], [M3, 'Chat Three']]) {
+    await signUp(id, name, '1990-05-05');
+    await db.exec(`insert into public.memberships values ('${id}', current_date - 1, current_date + 365)`);
+  }
+
+  await as(M1, async () => {
+    const people = (await db.query<{ id: string; is_coach: boolean }>('select id, is_coach from public.community_members()')).rows;
+    assert.ok(!people.some((p) => p.id === M1));
+    assert.ok(people.some((p) => p.id === M2) && people.some((p) => p.id === M3));
+    assert.ok(!people.some((p) => p.id === E), 'someone without a membership is not listed');
+    assert.equal(people[people.length - 1].id, COACH);
+    assert.equal(people[people.length - 1].is_coach, true);
+    await db.query('select public.send_member_message($1, $2)', [M2, 'hi two']);
+    // Only through the function, never straight into the table, and never to the coach, yourself or a non-member.
+    await assert.rejects(db.query(`insert into public.member_messages (sender_id, recipient_id, body) values ('${M1}', '${M2}', 'x')`));
+    await assert.rejects(db.query('select public.send_member_message($1, $2)', [COACH, 'x']));
+    await assert.rejects(db.query('select public.send_member_message($1, $2)', [M1, 'x']));
+    await assert.rejects(db.query('select public.send_member_message($1, $2)', [E, 'x']));
+  });
+  await as(M2, async () => {
+    assert.equal(await count('select 1 from public.member_messages'), 1);
+    const chats = (await db.query<{ other_id: string; last_body: string }>('select other_id, last_body from public.member_conversations()')).rows;
+    assert.deepEqual(chats.map((c) => [c.other_id, c.last_body]), [[M1, 'hi two']]);
+  });
+  await as(M3, async () => {
+    assert.equal(await count('select 1 from public.member_messages'), 0);
+    assert.equal((await db.query('select 1 from public.member_conversations()')).rows.length, 0);
+  });
+  await as(COACH, async () => {
+    await assert.rejects(db.query('select public.send_member_message($1, $2)', [M1, 'x']));
+  });
+
+  // Once M2 blocks M1, neither can message the other and they leave each other's lists.
+  await as(M2, () => db.query('select public.block_member($1)', [M1]));
+  await as(M1, async () => {
+    await assert.rejects(db.query('select public.send_member_message($1, $2)', [M2, 'again']));
+    assert.equal(await count(`select 1 from public.community_members() where id = '${M2}'`), 0);
+    assert.equal((await db.query('select 1 from public.member_conversations()')).rows.length, 0);
+  });
+  await as(M2, async () => {
+    await assert.rejects(db.query('select public.send_member_message($1, $2)', [M1, 'x']));
+  });
+
+  await db.exec(`delete from auth.users where id in ('${M1}', '${M2}', '${M3}')`);
+  assert.equal(await count('select 1 from public.member_messages'), 0);
+});
