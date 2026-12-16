@@ -10,7 +10,8 @@
     "userInterfaceStyle": "light",
     "ios": {
       "icon": "./assets/expo.icon",
-      "supportsTablet": false
+      "supportsTablet": false,
+      "bundleIdentifier": "com.habitsetters.app"
     },
     "plugins": [
       "expo-router",
