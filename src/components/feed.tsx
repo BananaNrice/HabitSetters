@@ -242,7 +242,7 @@ export function Feed({ coach }: { coach: boolean }) {
         {problem ? <Text accessibilityRole="alert" style={[Type.detail, { color: Colors.error }]}>{problem}</Text> : null}
         {posts && shown.length === 0 ? (
           <View style={styles.empty}>
-            <Heading>{reportedOnly ? 'nothing reported.' : 'no posts yet.'}</Heading>
+            <Heading>{reportedOnly ? 'Nothing reported.' : 'No posts yet.'}</Heading>
             <Text style={[Type.body, { marginTop: 10 }]}>{reportedOnly ? 'Reported posts will show up here.' : 'Share how your day is going, a small win, or cheer someone on.'}</Text>
           </View>
         ) : null}

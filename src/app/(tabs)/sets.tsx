@@ -13,13 +13,7 @@ import { supabase } from '@/lib/supabase';
 import { useToday } from '@/lib/use-today';
 import { useDisplayName } from '@/lib/use-display-name';
 
-// This month's page. The wording is sample content until Coach Cher's content can be loaded.
-const SLABS = [
-  { width: 62, shift: -8, color: Colors.white },
-  { width: 84, shift: 10, color: Colors.gold },
-  { width: 104, shift: 0, color: Colors.white },
-];
-
+// This month's Sets page: the month's topic, the Inner Set and Outer Set, and Coach Cher's resources.
 type Resource = { key: string; icon: IconName; title: string; kind: string; open: () => void };
 
 const short = (iso: string) => new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
@@ -47,10 +41,10 @@ function resourcesFrom(posts: Post[], showMessage: (post: Post) => void): Resour
   });
 }
 
-export default function Stack() {
+export default function Sets() {
   const name = useDisplayName();
   const { current: stack } = useStacks();
-  const month = useToday().toLocaleString('en-CA', { month: 'long' }).toLowerCase();
+  const month = useToday().toLocaleString('en-CA', { month: 'long' });
   const practise = () => router.navigate('/');
   const [posts, setPosts] = useState<Post[] | null>(null);
   useFocusEffect(
@@ -67,29 +61,24 @@ export default function Stack() {
         <Logo size={36} />
         <Text numberOfLines={1} style={styles.hello}>Hi, {name.split(' ')[0]}</Text>
       </View>
-      <Heading style={styles.heading}>{stack?.topic ? `${month}: ${stack.topic.toLowerCase()}.` : `${month}.`}</Heading>
+      <Heading style={styles.heading}>{stack?.topic ? `${month}: ${stack.topic}.` : `${month}.`}</Heading>
 
       <View style={styles.body}>
         <Rise index={0}>
-          <PressableScale accessibilityRole="button" accessibilityLabel="Start here: go to today’s stack" onPress={practise} style={styles.hero}>
+          <PressableScale accessibilityRole="button" accessibilityLabel="Start here: go to today’s sets" onPress={practise} style={styles.hero}>
             <View style={styles.heroWords}>
-              <Text style={styles.lead}>A small daily practice with an Inner Stack and an Outer Stack.</Text>
+              <Text style={styles.lead}>A small daily practice with an Inner Set and an Outer Set.</Text>
               <View style={styles.start}>
                 <Icon name="play" size={16} color={Colors.white} />
                 <Text style={styles.startText}>Start here</Text>
               </View>
             </View>
-            <View style={styles.art} accessibilityElementsHidden>
-              {SLABS.map((slab) => (
-                <View key={slab.width} style={[styles.slab, { width: slab.width, marginLeft: slab.shift, backgroundColor: slab.color }]} />
-              ))}
-            </View>
           </PressableScale>
         </Rise>
 
         <Rise index={1} style={styles.tiles}>
-          <Tile name="inner" text={stack?.innerHeading || 'Your daily practice'} onPress={practise} />
-          <Tile name="outer" text={stack?.outerHeading || 'Your daily action'} outer onPress={practise} />
+          <Tile name="Inner" text={stack?.innerHeading || 'Your daily practice'} onPress={practise} />
+          <Tile name="Outer" text={stack?.outerHeading || 'Your daily action'} outer onPress={practise} />
         </Rise>
 
         <Rise index={2} style={styles.resources}>
@@ -116,8 +105,8 @@ export default function Stack() {
 
 function Tile({ name, text, outer, onPress }: { name: string; text: string; outer?: boolean; onPress: () => void }) {
   return (
-    <PressableScale accessibilityRole="button" accessibilityLabel={`${name} stack: ${text}`} onPress={onPress} style={styles.tile}>
-      <Text style={[Type.section, styles.tileName, outer && styles.outer]}>{name}</Text>
+    <PressableScale accessibilityRole="button" accessibilityLabel={`${name} Set: ${text}`} onPress={onPress} style={styles.tile}>
+      <Text style={[Type.section, styles.tileName, outer && styles.outer]}>{name} Set</Text>
       <Text style={[Type.title, styles.tileText]}>{text}</Text>
     </PressableScale>
   );
@@ -129,13 +118,11 @@ const styles = StyleSheet.create({
   hello: { flexShrink: 1, fontFamily: Fonts.medium, fontSize: 16, color: Colors.ink },
   heading: { marginTop: 20, marginHorizontal: 8, marginBottom: 16 },
   body: { gap: 14 },
-  hero: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12, paddingVertical: 18, paddingHorizontal: 20, borderRadius: 28, backgroundColor: Colors.gold },
-  heroWords: { flex: 1, maxWidth: 190, gap: 12 },
+  hero: { paddingVertical: 18, paddingHorizontal: 20, borderRadius: 28, backgroundColor: Colors.gold },
+  heroWords: { gap: 12 },
   lead: { fontFamily: Fonts.medium, fontSize: 16, lineHeight: 24, color: Colors.ink },
   start: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 12, paddingHorizontal: 18, borderRadius: 24, backgroundColor: Colors.ink },
   startText: { fontFamily: Fonts.strong, fontSize: 16, color: Colors.white },
-  art: { alignItems: 'center', gap: 8, paddingBottom: 8 },
-  slab: { height: 22, borderRadius: 11, borderWidth: 2, borderColor: Colors.ink, boxShadow: `0px 8px 0px ${Colors.ink}` },
   tiles: { flexDirection: 'row', gap: 12 },
   tile: { flex: 1, minHeight: 132, padding: 16, gap: 8, borderRadius: 24, backgroundColor: Colors.mist },
   tileName: { alignSelf: 'flex-start' },

@@ -36,7 +36,7 @@ export default function ChangePassword() {
   return (
     <Screen>
       <TopBar onBack={() => router.back()} />
-      <Title title="change password.">Choose a new password for your account.</Title>
+      <Title title="Change password.">Choose a new password for your account.</Title>
       <View style={styles.form}>
         <Field label="New password" value={password} onChangeText={setPassword} error={problem} helper="Use 8 or more characters with a letter and a number" ok={`${strengthName(strength)} password`} strength={strength} secureTextEntry autoComplete="new-password" />
         <Field label="Confirm new password" value={again} onChangeText={setAgain} error={mismatch} secureTextEntry autoComplete="new-password" />

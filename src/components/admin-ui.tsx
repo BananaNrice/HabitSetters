@@ -44,7 +44,7 @@ export function StatTile({ value, of, label, tone }: { value: number; of?: numbe
   );
 }
 
-/** Two filled or empty dots: Inner Stack (black) then Outer Stack (gold). */
+/** Two filled or empty dots: Inner Set (black) then Outer Set (gold). */
 export function Dots({ inner, outer }: { inner: boolean; outer: boolean }) {
   return (
     <View style={styles.dots} accessibilityLabel={`Inner ${inner ? 'done' : 'not done'}, outer ${outer ? 'done' : 'not done'}`}>

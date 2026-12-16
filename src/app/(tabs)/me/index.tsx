@@ -29,7 +29,7 @@ export default function Me() {
 
   const stackCard = (side: Side) => (
     <Card>
-      <Section>my {side} stack</Section>
+      <Section>My {side === 'inner' ? 'Inner Set' : 'Outer Set'}</Section>
       <View style={styles.tags}>
         {(current?.tasks ?? [])
           .filter((t) => t.side === side)
@@ -43,7 +43,7 @@ export default function Me() {
   return (
     <Screen>
       <View style={styles.head}>
-        <Heading>profile.</Heading>
+        <Heading>Profile.</Heading>
         <View style={styles.actions}>
           <PressableScale accessibilityRole="button" accessibilityLabel="Edit profile" onPress={() => router.push('/edit-profile')} style={styles.edit}>
             <Text style={Type.title}>Edit</Text>
@@ -61,7 +61,7 @@ export default function Me() {
       <View style={styles.list}>
         <Rise index={0}>
           <Card>
-            <Section>my why</Section>
+            <Section>My why</Section>
             <Body>{data.why || 'Not added yet. Tap Edit to add it.'}</Body>
           </Card>
         </Rise>
@@ -71,7 +71,7 @@ export default function Me() {
           <Rise index={3}>
             <SwitchCard
               title="Admin view"
-              detail={adminView ? 'You are seeing the app as an admin. Turn this off to see it as a member does.' : 'Turn on to manage stacks and members. Only admins see this switch.'}
+              detail={adminView ? 'You are seeing the app as an admin. Turn this off to see it as a member does.' : 'Turn on to manage sets and members. Only admins see this switch.'}
               value={adminView}
               onChange={setAdminView}
             />

@@ -41,7 +41,7 @@ export default function Settings() {
     <Screen>
       <View style={styles.head}>
         <IconButton icon="back" label="Back" onPress={() => router.back()} />
-        <Heading style={styles.flex}>settings.</Heading>
+        <Heading style={styles.flex}>Settings.</Heading>
         <Logo size={36} />
       </View>
       <Rise index={0}>

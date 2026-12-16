@@ -57,10 +57,10 @@ export function cleanDraft(draft: StackDraft): StackDraft {
 export function checkDraft(draft: StackDraft): string | null {
   const d = cleanDraft(draft);
   if (!d.topic) return 'Add the topic for this month.';
-  if (!d.innerHeading) return 'Name the Inner Stack, for example “Gratitude Within”.';
-  if (!d.outerHeading) return 'Name the Outer Stack, for example “Gratitude in Action”.';
-  if (d.inner.length === 0) return 'Add at least one Inner Stack task.';
-  if (d.outer.length === 0) return 'Add at least one Outer Stack task.';
+  if (!d.innerHeading) return 'Name the Inner Set, for example “Gratitude Within”.';
+  if (!d.outerHeading) return 'Name the Outer Set, for example “Gratitude in Action”.';
+  if (d.inner.length === 0) return 'Add at least one Inner Set task.';
+  if (d.outer.length === 0) return 'Add at least one Outer Set task.';
   if (d.inner.concat(d.outer).some((t) => !t.when)) return 'Each task needs a time of day, like Morning.';
   return null;
 }

@@ -19,9 +19,9 @@ export default function Reminders() {
   return (
     <Screen>
       <TopBar onBack={() => router.back()} />
-      <Title title="when should we remind you?">Pick times that fit your day. Tap a time to change it.</Title>
+      <Title title="When should we remind you?">Pick times that fit your day. Tap a time to change it.</Title>
       <ReminderList times={times} onChange={setTimes} />
-      <Detail style={styles.note}>We’ll skip a reminder once that part of your stack is done, and never send more than 3 a day.</Detail>
+      <Detail style={styles.note}>We’ll skip a reminder once that part of your sets is done, and never send more than 3 a day.</Detail>
       <Footer>
         <Button label="Save my times" onPress={() => save(times)} />
         {Object.keys(data.reminders).length > 0 && <Button label="Turn my reminders off" variant="text" onPress={() => save({})} />}

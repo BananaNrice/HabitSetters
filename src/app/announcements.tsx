@@ -41,7 +41,7 @@ export default function Announcements() {
         <IconButton icon="back" label="Back" onPress={() => router.back()} />
       </View>
       <View style={styles.title}>
-        <Heading>announcements.</Heading>
+        <Heading>Announcements.</Heading>
         <Body style={{ marginTop: 6 }}>Notes from your coach.</Body>
       </View>
       {problem ? <Text accessibilityRole="alert" style={[Type.detail, { color: Colors.error, marginTop: 12 }]}>{problem}</Text> : null}

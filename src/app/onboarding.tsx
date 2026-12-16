@@ -14,9 +14,9 @@ import { useStacks } from '@/lib/stack-data';
 import { useMemberData } from '@/lib/store';
 
 const HOW = [
-  { title: 'one habit a month.', line: 'Each month we focus on one simple habit. Practise it for 25 days, then take 5 days to reflect, celebrate and reset.' },
-  { title: 'the inner stack.', line: 'The habit you practise for yourself. It helps you care for and strengthen your mind, body or spirit.', words: ['mind', 'body', 'spirit'], color: Colors.ink, text: Colors.white },
-  { title: 'the outer stack.', line: 'How you bring what you’re learning into the world. Each day, one intentional action that supports, encourages or connects with someone else.', words: ['support', 'encourage', 'connect'], color: Colors.gold, text: Colors.ink },
+  { title: 'One habit a month.', line: 'Each month we focus on one simple habit. Practise it for 25 days, then take 5 days to reflect, celebrate and reset.' },
+  { title: 'The Inner Set.', line: 'The habit you practise for yourself. It helps you care for and strengthen your mind, body or spirit.', words: ['Mind', 'Body', 'Spirit'], color: Colors.ink, text: Colors.white },
+  { title: 'The Outer Set.', line: 'How you bring what you’re learning into the world. Each day, one intentional action that supports, encourages or connects with someone else.', words: ['Support', 'Encourage', 'Connect'], color: Colors.gold, text: Colors.ink },
 ];
 
 const IDEAS = ['To be more present with my family', 'To feel calmer every day', 'To be kinder to myself and others'];
@@ -81,7 +81,7 @@ export default function Onboarding() {
               <Animated.View key={i} layout={LinearTransition.duration(240)} style={[styles.dot, i === slide && styles.dotOn]} />
             ))}
           </View>
-          <Button label={slide < 2 ? 'Next' : 'See my first stack'} onPress={() => (slide < 2 ? setSlide(slide + 1) : next())} />
+          <Button label={slide < 2 ? 'Next' : 'See my first sets'} onPress={() => (slide < 2 ? setSlide(slide + 1) : next())} />
         </View>
       </Screen>
     );
@@ -91,24 +91,24 @@ export default function Onboarding() {
     return (
       <Screen key="first">
         <TopBar onBack={back} />
-        <Title over="Your first stack" title={stack?.topic ? `${stack.topic.toLowerCase()}.` : 'your stack.'} />
+        <Title over="Your first sets" title={stack?.topic ? `${stack.topic}.` : 'Your sets.'} />
         {stack && stack.tasks.length > 0 ? (
           <>
             <Rise index={1} style={[styles.side, { marginTop: 18 }]}>
-              <SideHead name="inner stack" theme={stack.innerHeading} />
+              <SideHead name="Inner Set" theme={stack.innerHeading} />
               {stack.tasks.filter((t) => t.side === 'inner').map((t) => (
                 <Step key={t.id} tag={t.when} text={t.detail} />
               ))}
             </Rise>
             <Rise index={2} style={[styles.side, { marginTop: 10, backgroundColor: Colors.gold }]}>
-              <SideHead name="outer stack" theme={stack.outerHeading} />
+              <SideHead name="Outer Set" theme={stack.outerHeading} />
               {stack.tasks.filter((t) => t.side === 'outer').map((t) => (
                 <Step key={t.id} tag={t.when} text={t.detail} />
               ))}
             </Rise>
           </>
         ) : (
-          <Body style={{ marginTop: 18 }}>This month’s stack isn’t ready yet. It will show on your Today screen as soon as it is.</Body>
+          <Body style={{ marginTop: 18 }}>This month’s sets aren’t ready yet. It will show on your Today screen as soon as it is.</Body>
         )}
         <Body style={styles.quote}>
           “Show up in a way that works for you. You don’t have to be perfect; the goal is to keep practising.” <Text style={Type.title}>Coach Cher</Text>
@@ -126,7 +126,7 @@ export default function Onboarding() {
     return (
       <Screen key="why">
         <TopBar onBack={back} right={count} />
-        <Title title="what’s your why?">In one sentence, why did you join? On days when it’s hard to show up, we’ll remind you.</Title>
+        <Title title="What’s your why?">In one sentence, why did you join? On days when it’s hard to show up, we’ll remind you.</Title>
         <View style={styles.block8}>
           <Field label="My why" value={why} onChangeText={setWhy} maxLength={200} multiline placeholder="I want to…" />
           <Label style={{ marginTop: 6 }}>Or start from one of these</Label>
@@ -152,7 +152,7 @@ export default function Onboarding() {
     return (
       <Screen key="support">
         <TopBar onBack={back} right={count} />
-        <Title title="how should we support you?">Pick what helps you most. It sets the tone of your reminders and check-ins.</Title>
+        <Title title="How should we support you?">Pick what helps you most. It sets the tone of your reminders and check-ins.</Title>
         <View style={styles.list}>
           {SUPPORT_STYLES.map((s, i) => (
             <Rise index={i} key={s.id}>
@@ -178,9 +178,9 @@ export default function Onboarding() {
   return (
     <Screen key="reminders">
       <TopBar onBack={back} right={count} />
-      <Title title="when should we remind you?">Pick times that fit your day. Tap a time to change it.</Title>
+      <Title title="When should we remind you?">Pick times that fit your day. Tap a time to change it.</Title>
       <ReminderList times={times} onChange={setTimes} />
-      <Detail style={styles.quote}>Your times are saved, but reminders aren’t being sent yet. When they are, we’ll skip a reminder once that part of your stack is done, and never send more than 3 a day.</Detail>
+      <Detail style={styles.quote}>Your times are saved, but reminders aren’t being sent yet. When they are, we’ll skip a reminder once that part of your sets is done, and never send more than 3 a day.</Detail>
       <Footer>
         <Button label="Save my times" onPress={() => finish(times)} />
         <Button label="Maybe later" variant="text" onPress={() => finish({})} />

@@ -7,9 +7,9 @@ export const QUESTIONS = 3;
 export function questionsFor(topic: string): { q: string; hint: string }[] {
   const about = topic.trim() ? topic.trim().toLowerCase() : 'this practice';
   return [
-    { q: `what did ${about} change for you this month?`, hint: 'Think about your mood, your mornings, or how you see the people around you.' },
-    { q: 'which moment stood out for you this month?', hint: 'One small moment is enough.' },
-    { q: 'what will you carry into next month?', hint: 'A habit, a feeling, or a person you want to keep close.' },
+    { q: `What did ${about} change for you this month?`, hint: 'Think about your mood, your mornings, or how you see the people around you.' },
+    { q: 'Which moment stood out for you this month?', hint: 'One small moment is enough.' },
+    { q: 'What will you carry into next month?', hint: 'A habit, a feeling, or a person you want to keep close.' },
   ];
 }
 

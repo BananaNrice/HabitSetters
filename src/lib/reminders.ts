@@ -3,9 +3,9 @@ import { dayKey } from './member-data';
 import { isReflectDay, type CheckIn, type MonthStack, type Side } from './stack';
 
 export const REMINDERS = [
-  { id: 'morning', title: 'Morning reminder', detail: 'Inner Stack', times: ['07:30', '08:00', '08:30', '06:30', '07:00'] },
-  { id: 'action', title: 'Outer Stack nudge', detail: 'Before the noon deadline', times: ['11:00', '11:30', '09:00', '10:00'], outer: true },
-  { id: 'evening', title: 'Evening reminder', detail: 'Inner Stack', times: ['21:00', '21:30', '22:00', '20:00', '20:30'] },
+  { id: 'morning', title: 'Morning reminder', detail: 'Inner Set', times: ['07:30', '08:00', '08:30', '06:30', '07:00'] },
+  { id: 'action', title: 'Outer Set nudge', detail: 'Before the noon deadline', times: ['11:00', '11:30', '09:00', '10:00'], outer: true },
+  { id: 'evening', title: 'Evening reminder', detail: 'Inner Set', times: ['21:00', '21:30', '22:00', '20:00', '20:30'] },
 ];
 
 export const timeLabel = (time: string) => {
@@ -23,9 +23,9 @@ export const nextTime = (id: string, current: string) => {
 };
 
 const WORDS: Record<string, { title: string; body: string; side: Side }> = {
-  morning: { title: 'Your Inner Stack is ready', body: 'A few quiet minutes for today’s practice.', side: 'inner' },
-  action: { title: 'Time for your Outer Stack', body: 'Take today’s action before noon.', side: 'outer' },
-  evening: { title: 'Evening check-in', body: 'There is still time for your Inner Stack today.', side: 'inner' },
+  morning: { title: 'Your Inner Set is ready', body: 'A few quiet minutes for today’s practice.', side: 'inner' },
+  action: { title: 'Time for your Outer Set', body: 'Take today’s action before noon.', side: 'outer' },
+  evening: { title: 'Evening check-in', body: 'There is still time for your Inner Set today.', side: 'inner' },
 };
 
 export type PlannedReminder = { key: string; at: Date; title: string; body: string };

@@ -59,7 +59,7 @@ export default function ReflectQuestions() {
           <View style={styles.badge}>
             <Icon name="check" size={28} color={Colors.sunshine} weight={3} />
           </View>
-          <Heading>reflection saved.</Heading>
+          <Heading>Reflection saved.</Heading>
           <Text style={Type.body}>You answered {answers.filter((a) => a.trim()).length} of {QUESTIONS}. Your answers are private to you.</Text>
         </View>
         <Footer>

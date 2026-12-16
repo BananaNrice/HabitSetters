@@ -35,13 +35,13 @@ export default function Calendar() {
   return (
     <Screen>
       <TopBar onBack={() => router.back()} />
-      <Title title={`${name.toLowerCase()}.`}>
-        {stack?.topic || 'This month'} · {date > LAST_PRACTICE_DAY ? 'reflect days' : `day ${date} of ${LAST_PRACTICE_DAY}`}
+      <Title title={`${name}.`}>
+        {stack?.topic || 'This month'} · {date > LAST_PRACTICE_DAY ? 'Reflect days' : `Day ${date} of ${LAST_PRACTICE_DAY}`}
       </Title>
       <View style={styles.stats}>
-        <Stat value={full} label="days stacked" color={Colors.ink} text={Colors.white} />
-        <Stat value={inner} label="Inner Stack" color={Colors.mist} />
-        <Stat value={outer} label="Outer Stack" color={Colors.gold} />
+        <Stat value={full} label="Days completed" color={Colors.ink} text={Colors.white} />
+        <Stat value={inner} label="Inner Set" color={Colors.mist} />
+        <Stat value={outer} label="Outer Set" color={Colors.gold} />
       </View>
       <View style={[styles.week, { marginTop: 16 }]}>
         {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((d, i) => (
@@ -65,7 +65,7 @@ export default function Calendar() {
                   style={[styles.cell, reflect && styles.reflectCell, n === date && { borderColor: Colors.ink }]}>
                   <Text style={[Type.small, n > date && !reflect && { color: Colors.disabled }]}>{n}</Text>
                   {reflect ? (
-                    <Text style={styles.reflectText} numberOfLines={1}>reflect</Text>
+                    <Text style={styles.reflectText} numberOfLines={1}>Reflect</Text>
                   ) : (
                     <View style={styles.dots}>
                       <View style={[styles.dot, a ? { backgroundColor: Colors.ink, borderColor: Colors.ink } : { borderColor: ghost }]} />

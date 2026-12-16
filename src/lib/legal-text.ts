@@ -9,9 +9,9 @@ export type LegalSection = { heading: string; paragraphs: string[] };
 export const UPDATED = 'December 15, 2026';
 
 export const TITLES: Record<LegalDoc, string> = {
-  guidelines: 'community guidelines.',
-  terms: 'terms.',
-  privacy: 'privacy policy.',
+  guidelines: 'Community guidelines.',
+  terms: 'Terms.',
+  privacy: 'Privacy policy.',
 };
 
 const guidelines: LegalSection[] = [
@@ -56,7 +56,7 @@ const terms: LegalSection[] = [
   {
     heading: 'About HABITSETTERS',
     paragraphs: [
-      'HABITSETTERS is a membership app run by Coach Cher. It offers a monthly practice of small daily habits (an Inner Stack and an Outer Stack), reflections, content from your coach and a community. By creating an account you agree to these Terms and the Privacy Policy and Community guidelines.',
+      'HABITSETTERS is a membership app run by Coach Cher. It offers a monthly practice of small daily habits (an Inner Set and an Outer Set), reflections, content from your coach and a community. By creating an account you agree to these Terms and the Privacy Policy and Community guidelines.',
     ],
   },
   {
@@ -72,7 +72,7 @@ const terms: LegalSection[] = [
   {
     heading: 'Membership and payment',
     paragraphs: [
-      'Membership gives you access to the monthly stacks, reflections, content and community while it is active. Payments are handled by Apple. Prices, renewals and refunds follow Apple’s rules, and you manage or cancel your subscription in your Apple account settings. When a membership ends, you lose access to members-only parts of the app.',
+      'Membership gives you access to the monthly sets, reflections, content and community while it is active. Payments are handled by Apple. Prices, renewals and refunds follow Apple’s rules, and you manage or cancel your subscription in your Apple account settings. When a membership ends, you lose access to members-only parts of the app.',
     ],
   },
   {
@@ -114,7 +114,7 @@ const privacy: LegalSection[] = [
     heading: 'What we collect',
     paragraphs: [
       'Account: your name, email, date of birth and password (stored securely, never readable by us).',
-      'Your practice: the stack tasks you check off, reminders you set, your why, your support style, your reflections and photos, your monthly check-in and reflection answers.',
+      'Your practice: the tasks you check off, reminders you set, your why, your support style, your reflections and photos, your monthly check-in and reflection answers.',
       'Community: posts, replies, reactions, reports, messages with your coach, and links you share (we fetch the page title and picture to show a preview).',
       'Device: a notification token so we can send reminders and alerts you choose. Payment details are handled by Apple, and we never see your card.',
     ],

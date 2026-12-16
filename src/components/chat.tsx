@@ -108,10 +108,10 @@ export function Chat({ coach }: { coach: boolean }) {
           ) : (
             <View style={styles.top}>
               <Logo size={36} />
-              <Heading>chat.</Heading>
+              <Heading>Chat.</Heading>
             </View>
           )}
-          {coach ? <Heading style={styles.coachTitle}>chat.</Heading> : null}
+          {coach ? <Heading style={styles.coachTitle}>Chat.</Heading> : null}
 
           <View style={styles.segment} accessibilityRole="tablist">
             {(['feed', 'individual'] as const).map((id) => (
@@ -243,7 +243,7 @@ function EmptyChat({ body }: { body: string }) {
         </View>
       </View>
       <View style={styles.emptyWords}>
-        <Heading>no messages yet.</Heading>
+        <Heading>No messages yet.</Heading>
         <Text style={[Type.body, { marginTop: 10 }]}>{body}</Text>
       </View>
     </View>

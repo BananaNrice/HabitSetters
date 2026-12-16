@@ -136,7 +136,7 @@ export default function Reflection() {
   return (
     <Screen>
       <TopBar onBack={leave} right={<View />} />
-      <Title over={`Day ${Number(day.slice(8))} · Inner Stack`} title={`${task?.title.toLowerCase() ?? 'reflect'}.`}>
+      <Title over={`Day ${Number(day.slice(8))} · Inner Set`} title={`${task?.title ?? 'Reflect'}.`}>
         {task?.detail}
       </Title>
 

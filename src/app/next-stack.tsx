@@ -24,7 +24,7 @@ export default function NextStack() {
         { width: 190, left: 0, color: Colors.gold },
         { width: 220, left: 0, color: Colors.ink },
       ]}
-      title="your next stack is coming."
+      title="Your next sets are coming."
       body={`${current?.topic ? `${current.topic} is complete. ` : ''}Your coach is preparing ${month}’s habit, and it unlocks on ${date}.`}
       extra={
         <View style={styles.unlock} accessible accessibilityLabel={`Unlocks in ${days} ${days === 1 ? 'day' : 'days'}`}>
