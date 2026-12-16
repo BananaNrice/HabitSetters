@@ -1,8 +1,10 @@
 // The community feed inside the Community tab: share thoughts, photos and links,
 // reply to a message, react with an emoji, and report a post. Built from the chat look.
+import { Image } from 'expo-image';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Alert, Image, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, FlatList, Modal, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Colors, Fonts, Type } from '@/constants/theme';
 import { useAuth } from '@/lib/auth';
@@ -12,14 +14,17 @@ import {
   sendFeedPost, toggleReaction, type FeedPost, type Reactions,
 } from '@/lib/feed';
 import { useDraft } from '@/lib/drafts';
+import { success, tap } from '@/lib/haptics';
 import { removeMember, REMOVE_WARNING } from '@/lib/moderation';
 import { pickPhotos, usePhotoUrls, FEED_BUCKET, type PickedPhoto } from '@/lib/photos';
 import { openLink } from '@/lib/posts';
 import { supabase } from '@/lib/supabase';
+import { useLive } from '@/lib/use-live';
 
 import { Icon } from './icons';
 import { PersonAvatar } from './person-avatar';
 import { PressableScale } from './pressable-scale';
+import { Skeleton, SkeletonGroup } from './skeleton';
 import { Heading } from './ui';
 
 const time = (iso: string) => {
@@ -41,6 +46,8 @@ export function Feed({ coach }: { coach: boolean }) {
   const [replyTo, setReplyTo] = useState<FeedPost | null>(null);
   const [sending, setSending] = useState(false);
   const [problem, setProblem] = useState('');
+  const [pulling, setPulling] = useState(false);
+  const [viewing, setViewing] = useState<{ url: string; path: string; who: string } | null>(null);
 
   const paths = (posts ?? []).flatMap((p) => p.photos);
   const urls = usePhotoUrls(paths, FEED_BUCKET);
@@ -49,7 +56,8 @@ export function Feed({ coach }: { coach: boolean }) {
     if (!supabase) return;
     try {
       const found = await loadFeed(supabase);
-      const [r, counts] = await Promise.all([loadReactions(supabase, found.map((p) => p.id)), loadReportCounts(supabase)]);
+      // Report counts are for the coach only; members can't see reports.
+      const [r, counts] = await Promise.all([loadReactions(supabase, found.map((p) => p.id)), coach ? loadReportCounts(supabase) : {}]);
       setPosts(found);
       setReactions(r);
       setReports(counts);
@@ -57,15 +65,28 @@ export function Feed({ coach }: { coach: boolean }) {
     } catch {
       setProblem('Could not load the feed. Check your connection.');
     }
-  }, []);
+  }, [coach]);
+
+  // Live: new posts and reactions show up straight away. Polling is only a slow backup.
+  useLive(
+    userId ? `feed:${userId}` : '',
+    coach ? [{ table: 'feed_posts' }, { table: 'feed_reactions' }, { table: 'feed_reports' }] : [{ table: 'feed_posts' }, { table: 'feed_reactions' }],
+    refresh,
+  );
 
   useFocusEffect(
     useCallback(() => {
       refresh();
-      const timer = setInterval(refresh, 10000);
+      const timer = setInterval(refresh, 60000);
       return () => clearInterval(timer);
     }, [refresh]),
   );
+
+  async function pullToRefresh() {
+    setPulling(true);
+    await refresh();
+    setPulling(false);
+  }
 
   async function addPhotos() {
     try {
@@ -86,6 +107,7 @@ export function Feed({ coach }: { coach: boolean }) {
       setDraft('');
       setPhotos([]);
       setReplyTo(null);
+      success();
       await refresh();
     } catch {
       setProblem('That did not post. Check your connection and try again.');
@@ -97,6 +119,7 @@ export function Feed({ coach }: { coach: boolean }) {
   async function react(post: FeedPost, emoji: string) {
     if (!supabase) return;
     setPicking(null);
+    tap();
     const on = Boolean(reactions[post.id]?.[emoji]?.includes(userId));
     // Show the change straight away; the refresh below confirms it.
     setReactions((all) => {
@@ -238,20 +261,35 @@ export function Feed({ coach }: { coach: boolean }) {
         </PressableScale>
       ) : null}
 
-      <ScrollView style={styles.fill} contentContainerStyle={styles.list} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" showsVerticalScrollIndicator={false}>
-        {problem ? <Text accessibilityRole="alert" style={[Type.detail, { color: Colors.error }]}>{problem}</Text> : null}
-        {posts && shown.length === 0 ? (
-          <View style={styles.empty}>
-            <Heading>{reportedOnly ? 'Nothing reported.' : 'No posts yet.'}</Heading>
-            <Text style={[Type.body, { marginTop: 10 }]}>{reportedOnly ? 'Reported posts will show up here.' : 'Share how your day is going, a small win, or cheer someone on.'}</Text>
-          </View>
-        ) : null}
-        {shown.map((p) => {
+      <FlatList
+        style={styles.fill}
+        data={shown}
+        keyExtractor={(p) => p.id}
+        contentContainerStyle={styles.list}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        showsVerticalScrollIndicator={false}
+        initialNumToRender={6}
+        maxToRenderPerBatch={6}
+        windowSize={7}
+        refreshControl={<RefreshControl refreshing={pulling} onRefresh={pullToRefresh} tintColor={Colors.ink} />}
+        ListHeaderComponent={problem ? <Text accessibilityRole="alert" style={[Type.detail, { color: Colors.error }]}>{problem}</Text> : undefined}
+        ListEmptyComponent={
+          posts === null ? (
+            problem ? <View /> : <FeedSkeleton />
+          ) : (
+            <View style={styles.empty}>
+              <Heading>{reportedOnly ? 'Nothing reported.' : 'No posts yet.'}</Heading>
+              <Text style={[Type.body, { marginTop: 10 }]}>{reportedOnly ? 'Reported posts will show up here.' : 'Share how your day is going, a small win, or cheer someone on.'}</Text>
+            </View>
+          )
+        }
+        renderItem={({ item: p }) => {
           const mine = p.authorId === userId;
           const mineReactions = reactions[p.id] ?? {};
           const chips = EMOJIS.filter((e) => (mineReactions[e]?.length ?? 0) > 0);
           return (
-            <View key={p.id} style={[styles.post, mine && !p.authorIsCoach && { backgroundColor: Colors.butter }]}>
+            <View style={[styles.post, mine && !p.authorIsCoach && { backgroundColor: Colors.butter }]}>
               <View style={styles.head}>
                 <PersonAvatar peer={p.authorId} name={p.authorName} isCoach={p.authorIsCoach} size={40} />
                 <View style={styles.fill}>
@@ -279,7 +317,15 @@ export function Feed({ coach }: { coach: boolean }) {
                 <View style={styles.photos}>
                   {p.photos.map((path) => (
                     <View key={path} style={[styles.photoBox, p.photos.length === 1 && styles.photoOne]}>
-                      {urls[path] ? <Image accessibilityLabel={`Photo shared by ${p.authorName}`} source={{ uri: urls[path] }} style={styles.photo} resizeMode="cover" /> : null}
+                      {urls[path] ? (
+                        <PressableScale
+                          accessibilityRole="imagebutton"
+                          accessibilityLabel={`Photo shared by ${p.authorName}. Tap to see it full size.`}
+                          onPress={() => setViewing({ url: urls[path], path, who: p.authorName })}
+                          style={styles.photo}>
+                          <Image source={{ uri: urls[path], cacheKey: path }} style={styles.photo} contentFit="cover" transition={150} recyclingKey={path} />
+                        </PressableScale>
+                      ) : null}
                     </View>
                   ))}
                 </View>
@@ -287,7 +333,7 @@ export function Feed({ coach }: { coach: boolean }) {
 
               {p.link ? (
                 <PressableScale accessibilityRole="link" accessibilityLabel={`Open link ${p.link.title ?? p.link.site ?? ''}`} onPress={() => openLink(p.link!.url).catch(() => setProblem('Could not open that link.'))} style={styles.link}>
-                  {p.link.image ? <Image source={{ uri: p.link.image }} style={styles.linkImage} resizeMode="cover" accessibilityElementsHidden /> : null}
+                  {p.link.image ? <Image source={{ uri: p.link.image }} style={styles.linkImage} contentFit="cover" transition={150} accessibilityElementsHidden /> : null}
                   <View style={styles.linkText}>
                     {p.link.site ? <Text style={styles.linkSite}>{p.link.site}</Text> : null}
                     <Text numberOfLines={2} style={Type.title}>{p.link.title ?? p.link.url}</Text>
@@ -326,8 +372,8 @@ export function Feed({ coach }: { coach: boolean }) {
               ) : null}
             </View>
           );
-        })}
-      </ScrollView>
+        }}
+      />
 
       {replyTo ? (
         <View style={styles.replying}>
@@ -370,12 +416,50 @@ export function Feed({ coach }: { coach: boolean }) {
           <Icon name="send" size={22} color={Colors.white} />
         </PressableScale>
       </View>
+
+      <Modal visible={viewing !== null} animationType="fade" transparent onRequestClose={() => setViewing(null)}>
+        <SafeAreaView style={styles.viewer}>
+          <PressableScale accessibilityRole="button" accessibilityLabel="Close photo" onPress={() => setViewing(null)} style={styles.viewerClose}>
+            <Icon name="close" size={22} color={Colors.white} />
+          </PressableScale>
+          {viewing ? (
+            <Image accessibilityLabel={`Photo shared by ${viewing.who}`} source={{ uri: viewing.url, cacheKey: viewing.path }} style={styles.fill} contentFit="contain" />
+          ) : null}
+        </SafeAreaView>
+      </Modal>
     </View>
+  );
+}
+
+/** Placeholder posts while the feed loads, the same size as real ones. */
+function FeedSkeleton() {
+  return (
+    <SkeletonGroup label="Loading the feed" style={styles.skeletons}>
+      {[0, 1, 2].map((i) => (
+        <View key={i} style={styles.skeletonPost}>
+          <View style={styles.head}>
+            <Skeleton width={40} height={40} radius={20} />
+            <View style={styles.skeletonLines}>
+              <Skeleton width="45%" height={14} />
+              <Skeleton width="25%" height={12} />
+            </View>
+          </View>
+          <Skeleton width="92%" height={14} />
+          <Skeleton width="70%" height={14} />
+          {i === 0 ? <Skeleton height={180} radius={16} /> : null}
+        </View>
+      ))}
+    </SkeletonGroup>
   );
 }
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
+  skeletons: { gap: 12 },
+  skeletonPost: { borderRadius: 24, paddingVertical: 14, paddingHorizontal: 16, gap: 10, backgroundColor: Colors.mist },
+  skeletonLines: { flex: 1, gap: 8 },
+  viewer: { flex: 1, backgroundColor: 'rgba(0,0,0,0.94)' },
+  viewerClose: { alignSelf: 'flex-end', width: 48, height: 48, borderRadius: 24, margin: 12, backgroundColor: 'rgba(255,255,255,0.18)', alignItems: 'center', justifyContent: 'center' },
   list: { paddingVertical: 12, paddingHorizontal: 4, gap: 12, flexGrow: 1 },
   empty: { paddingTop: 32, paddingHorizontal: 4 },
   post: { borderRadius: 24, paddingVertical: 14, paddingHorizontal: 16, gap: 10, backgroundColor: Colors.mist, borderWidth: 1.5, borderColor: Colors.line },

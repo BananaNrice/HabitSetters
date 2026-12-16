@@ -118,26 +118,45 @@ export async function removeProfilePhoto(client: SupabaseClient, userId: string,
   if (oldPath) await client.storage.from(AVATAR_BUCKET).remove([oldPath]);
 }
 
+// Signed links already made this session, so a refresh does not sign every photo again
+// (a new link would also make the image load again and flicker).
+const LINK_SECONDS = 60 * 60 * 6;
+const linkCache = new Map<string, { url: string; until: number }>();
+const cacheKey = (bucket: string, path: string) => `${bucket}:${path}`;
+
+function cachedLinks(bucket: string, paths: string[]): Record<string, string> {
+  const now = Date.now();
+  const out: Record<string, string> = {};
+  for (const path of paths) {
+    const hit = linkCache.get(cacheKey(bucket, path));
+    if (hit && hit.until > now) out[path] = hit.url;
+  }
+  return out;
+}
+
 /** Short-lived links for showing private photos. Each path maps to its link. */
 export function usePhotoUrls(paths: string[], bucket = BUCKET): Record<string, string> {
   const key = paths.join('|');
-  const [urls, setUrls] = useState<Record<string, string>>({});
+  const [, setVersion] = useState(0);
   useEffect(() => {
     const wanted = key ? key.split('|') : [];
-    if (!supabase || wanted.length === 0) return;
+    const have = cachedLinks(bucket, wanted);
+    const missing = wanted.filter((p) => !have[p]);
+    if (!supabase || missing.length === 0) return;
     let cancelled = false;
     supabase.storage
       .from(bucket)
-      .createSignedUrls(wanted, 3600)
+      .createSignedUrls(missing, LINK_SECONDS)
       .then(({ data }) => {
-        if (cancelled || !data) return;
-        const next: Record<string, string> = {};
-        for (const item of data) if (item.path && item.signedUrl) next[item.path] = item.signedUrl;
-        setUrls(next);
+        if (!data) return;
+        // Treat a link as old an hour before it really ends, so a photo never shows a dead link.
+        const until = Date.now() + (LINK_SECONDS - 3600) * 1000;
+        for (const item of data) if (item.path && item.signedUrl) linkCache.set(cacheKey(bucket, item.path), { url: item.signedUrl, until });
+        if (!cancelled) setVersion((v) => v + 1);
       });
     return () => {
       cancelled = true;
     };
   }, [key, bucket]);
-  return urls;
+  return cachedLinks(bucket, key ? key.split('|') : []);
 }

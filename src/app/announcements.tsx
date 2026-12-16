@@ -4,6 +4,7 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { Rise } from '@/components/rise';
 import { Body, Heading, IconButton, Screen } from '@/components/ui';
+import { SkeletonCard, SkeletonGroup } from '@/components/skeleton';
 import { Colors, Fonts, Type } from '@/constants/theme';
 import { markSeen, readSeen } from '@/lib/announcement-seen';
 import { useAuth } from '@/lib/auth';
@@ -45,6 +46,11 @@ export default function Announcements() {
         <Body style={{ marginTop: 6 }}>Notes from your coach.</Body>
       </View>
       {problem ? <Text accessibilityRole="alert" style={[Type.detail, { color: Colors.error, marginTop: 12 }]}>{problem}</Text> : null}
+      {items === null && !problem ? (
+        <SkeletonGroup label="Loading announcements" style={styles.list}>
+          {[0, 1, 2].map((i) => <SkeletonCard key={i} />)}
+        </SkeletonGroup>
+      ) : null}
       {items && items.length === 0 ? <Body style={styles.empty}>Nothing yet. When your coach posts a note, it shows up here.</Body> : null}
       <View style={styles.list}>
         {(items ?? []).map((a, i) => {

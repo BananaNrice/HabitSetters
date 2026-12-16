@@ -7,6 +7,7 @@ import { Icon } from '@/components/icons';
 import { PersonAvatar } from '@/components/person-avatar';
 import { PressableScale } from '@/components/pressable-scale';
 import { Rise } from '@/components/rise';
+import { SkeletonGroup, SkeletonRow } from '@/components/skeleton';
 import { Body, Button, Card, Chip, Heading, Screen, Section } from '@/components/ui';
 import { Colors, Type } from '@/constants/theme';
 import { useAuth } from '@/lib/auth';
@@ -89,7 +90,11 @@ export default function AdminToday() {
           <Section>Something went wrong</Section>
           <Body>{problem}</Body>
         </Card>
-      ) : loaded && summary.total === 0 ? (
+      ) : !loaded ? (
+        <SkeletonGroup label="Loading members">
+          {[0, 1, 2, 3, 4].map((i) => <SkeletonRow key={i} circle={40} />)}
+        </SkeletonGroup>
+      ) : summary.total === 0 ? (
         <Card>
           <Section>No members yet</Section>
           <Body>People with an active membership will show here. Memberships are added by hand until payments are connected.</Body>

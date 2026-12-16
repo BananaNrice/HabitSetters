@@ -19,6 +19,7 @@ import {
   type ChatMessage, type Shown,
 } from '@/lib/chat-logic';
 import { useDraft } from '@/lib/drafts';
+import { tap } from '@/lib/haptics';
 import { useStacks } from '@/lib/stack-data';
 import { supabase } from '@/lib/supabase';
 import { useLive, type LiveTable } from '@/lib/use-live';
@@ -110,6 +111,7 @@ export default function Conversation() {
     const body = draft.trim();
     if (!body || !ready) return;
     setDraft('');
+    tap();
     deliver({ id: `local-${Date.now()}`, senderId: me, body, createdAt: new Date().toISOString(), status: 'sending' });
   }
 
