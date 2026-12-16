@@ -29,7 +29,7 @@ const signUp = (id: string, name: string, dob: string, terms = true) =>
 
 before(async () => {
   await db.exec(`
-    create role anon; create role authenticated;
+    create role anon; create role authenticated; create role service_role;
     create schema auth;
     create table auth.users (id uuid primary key, raw_user_meta_data jsonb);
     create function auth.uid() returns uuid language sql stable
@@ -43,9 +43,15 @@ before(async () => {
     grant usage on schema storage to authenticated;
     grant select, insert, delete on storage.objects to authenticated;
     alter table storage.objects enable row level security;
+    -- Small stand-in for pg_net, which PGlite does not have. Push calls go nowhere.
+    create schema extensions;
+    create schema net;
+    create function net.http_post(url text, body jsonb default '{}', params jsonb default '{}', headers jsonb default '{}', timeout_milliseconds integer default 5000)
+      returns bigint language sql as $$ select 0::bigint $$;
   `);
   for (const file of readdirSync('supabase/migrations').sort()) {
-    await db.exec(readFileSync(`supabase/migrations/${file}`, 'utf8'));
+    const sql = readFileSync(`supabase/migrations/${file}`, 'utf8').replace(/^create extension if not exists pg_net[^;]*;/m, '');
+    await db.exec(sql);
   }
   await signUp(A, 'Member A', '1990-01-01');
   await signUp(B, 'Member B', '1992-02-02');
@@ -390,4 +396,64 @@ test('members can message each other privately, never someone blocked, and the c
 
   await db.exec(`delete from auth.users where id in ('${M1}', '${M2}', '${M3}')`);
   assert.equal(await count('select 1 from public.member_messages'), 0);
+});
+
+test('one chat per pair: read state, Seen and the coach inbox', async () => {
+  const [P1, P2, P3] = ['00000000-0000-0000-0000-00000000002a', '00000000-0000-0000-0000-00000000002b', '00000000-0000-0000-0000-00000000002c'];
+  for (const [id, name] of [[P1, 'Pair One'], [P2, 'Pair Two'], [P3, 'Pair Three']]) {
+    await signUp(id, name, '1990-06-06');
+    await db.exec(`insert into public.memberships values ('${id}', current_date - 1, current_date + 365)`);
+  }
+  const pair = `m:${[P1, P2].sort().join(':')}`;
+
+  // P1 writes to the coach and to P2.
+  await as(P1, async () => {
+    await db.query(`insert into public.direct_messages (member_id, body) values ('${P1}', 'hi coach')`);
+    await db.query('select public.send_member_message($1, $2)', [P2, 'hi two']);
+    await db.query('select public.mark_chat_read($1)', [`c:${P1}`]);
+    // Never someone else's thread, and nothing written straight into the table.
+    await assert.rejects(db.query('select public.mark_chat_read($1)', [`c:${P3}`]));
+    await assert.rejects(db.query(`insert into public.chat_reads (thread) values ('c:${P1}')`));
+    // Members cannot use the coach inbox.
+    await assert.rejects(db.query('select * from public.coach_inbox()'));
+    const mine = (await db.query<{ other_id: string; last_from_me: boolean }>('select other_id, last_from_me from public.member_conversations()')).rows;
+    assert.deepEqual(mine.map((r) => [r.other_id, r.last_from_me]), [[P2, true]]);
+  });
+
+  // P2 reads the chat; P1 can then see that, P3 cannot.
+  await as(P2, async () => {
+    const theirs = (await db.query<{ last_from_me: boolean }>('select last_from_me from public.member_conversations()')).rows;
+    assert.deepEqual(theirs.map((r) => r.last_from_me), [false]);
+    await db.query('select public.mark_chat_read($1)', [pair]);
+  });
+  await as(P1, async () => {
+    assert.equal(await count(`select 1 from public.chat_reads where thread = '${pair}' and user_id = '${P2}'`), 1);
+  });
+  await as(P3, async () => {
+    assert.equal(await count('select 1 from public.chat_reads'), 0);
+    await assert.rejects(db.query('select public.mark_chat_read($1)', [pair]));
+  });
+
+  // The coach sees one row per member, whichever view the app shows, and can mark it read.
+  await as(COACH, async () => {
+    const inbox = (await db.query<{ member_id: string; last_body: string; last_from_member: boolean }>(
+      'select member_id, last_body, last_from_member from public.coach_inbox()',
+    )).rows;
+    const row = inbox.find((r) => r.member_id === P1);
+    assert.ok(row);
+    assert.equal(row.last_body, 'hi coach');
+    assert.equal(row.last_from_member, true);
+    assert.equal(inbox.filter((r) => r.member_id === P1).length, 1);
+    await db.query(`insert into public.direct_messages (member_id, body) values ('${P1}', 'hi back')`);
+    await db.query('select public.mark_chat_read($1)', [`c:${P1}`]);
+    const after = (await db.query<{ last_from_member: boolean }>(`select last_from_member from public.coach_inbox() where member_id = '${P1}'`)).rows;
+    assert.deepEqual(after.map((r) => r.last_from_member), [false]);
+  });
+  // The member sees the coach's read time in their own chat with the coach.
+  await as(P1, async () => {
+    assert.equal(await count(`select 1 from public.chat_reads where thread = 'c:${P1}' and user_id = '${COACH}'`), 1);
+  });
+
+  await db.exec(`delete from auth.users where id in ('${P1}', '${P2}', '${P3}')`);
+  assert.equal(await count('select 1 from public.chat_reads'), 0);
 });

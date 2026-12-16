@@ -100,6 +100,7 @@ function Navigator() {
         <Stack.Screen name="check-in" />
         <Stack.Screen name="next-stack" />
         <Stack.Screen name="announcements" />
+        <Stack.Screen name="chat/[peer]" options={{ animation: 'slide_from_right' }} />
       </Stack.Protected>
     </Stack>
   );
