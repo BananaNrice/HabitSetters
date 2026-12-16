@@ -39,7 +39,7 @@ export default function SignUp() {
   return (
     <Screen>
       <TopBar onBack={() => router.back()} />
-      <Title title="start your stack.">Create your account to join as a founding member.</Title>
+      <Title title="Start your sets.">Create your account to join as a founding member.</Title>
       <View style={styles.form}>
         <Field label="Your name" value={name} onChangeText={setName} error={errors.name} helper="How Coach Cher will greet you" ok="Nice to meet you" autoComplete="name" placeholder="Jamie Santos" />
         <Field label="Email" value={email} onChangeText={setEmail} error={errors.email} helper="Your receipt and login go here" ok="Looks good" autoCapitalize="none" autoComplete="email" keyboardType="email-address" placeholder="you@example.com" />

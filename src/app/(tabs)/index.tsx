@@ -44,7 +44,7 @@ export default function Today() {
   const side = (name: Side, theme: string, first: number) => (
     <>
       <View style={styles.sideHead}>
-        <Section>{name} stack</Section>
+        <Section>{name === 'inner' ? 'Inner Set' : 'Outer Set'}</Section>
         {theme ? <Text style={Type.detail}>{theme}</Text> : null}
       </View>
       {tasks
@@ -78,12 +78,12 @@ export default function Today() {
         </View>
       </View>
       <View style={styles.head}>
-        <Heading>{`day ${date} of ${LAST_PRACTICE_DAY}.`}</Heading>
+        <Heading>{`Day ${date} of ${LAST_PRACTICE_DAY}.`}</Heading>
       </View>
 
       {!stack || tasks.length === 0 ? (
         <View style={styles.reflect}>
-          <Text style={Type.title}>This month’s stack isn’t ready yet.</Text>
+          <Text style={Type.title}>This month’s sets aren’t ready yet.</Text>
           <Text style={[Type.detail, { color: Colors.ink }]}>Once it’s set up, your tasks will show here.</Text>
         </View>
       ) : (
@@ -95,7 +95,7 @@ export default function Today() {
 
       {allDone && (
         <Animated.View entering={FadeInDown.duration(320)} style={styles.allDone}>
-          <Text style={[Type.section, { color: Colors.white }]}>day {date} stacked.</Text>
+          <Text style={[Type.section, { color: Colors.white }]}>Day {date} complete.</Text>
           <Tick size={24} color={Colors.gold} />
         </Animated.View>
       )}
@@ -103,11 +103,11 @@ export default function Today() {
       <Modal visible={reward} transparent animationType="none" onRequestClose={() => setReward(false)}>
         <Animated.View entering={FadeIn.duration(200)} style={[styles.scrim, { paddingBottom: Math.max(insets.bottom, 20) }]}>
           <Animated.View accessibilityViewIsModal entering={sheetIn()} style={styles.sheet}>
-            <Heading style={{ maxWidth: 250 }}>you made someone’s day.</Heading>
+            <Heading style={{ maxWidth: 250 }}>You made someone’s day.</Heading>
             <Body style={{ color: Colors.ink }}>
-              That’s {thanked} {thanked === 1 ? 'day' : 'days'} of {(stack?.outerHeading || 'your outer stack').toLowerCase()}. Showing up is what counts, so keep going.
+              That’s {thanked} {thanked === 1 ? 'day' : 'days'} of {stack?.outerHeading || 'your Outer Set'}. Showing up is what counts, so keep going.
             </Body>
-            <Button label="Keep stacking" onPress={() => setReward(false)} style={{ marginTop: 6 }} />
+            <Button label="Keep going" onPress={() => setReward(false)} style={{ marginTop: 6 }} />
           </Animated.View>
         </Animated.View>
       </Modal>

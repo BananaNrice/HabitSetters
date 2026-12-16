@@ -18,7 +18,7 @@ export function JoinScreen({ onBack }: { onBack: () => void }) {
       <View style={styles.page}>
         <TopBar onBack={onBack} right={<Logo />} />
         <View style={styles.title}>
-          <Heading>join the stack.</Heading>
+          <Heading>Join HabitSetters.</Heading>
         </View>
 
         <View accessible accessibilityLabel="Founding member, November 2026 to December 2027, 120 dollars Canadian per year" style={styles.plan}>
@@ -56,7 +56,7 @@ export function PaymentFailedScreen({ onTryAgain, onBack, card, amount }: { onTr
         { width: 190, left: 12, color: Colors.white, dashed: true },
         { width: 220, left: 0, color: Colors.gold },
       ]}
-      title="payment didn’t go through."
+      title="Payment didn’t go through."
       body="Your card was declined, so you haven’t been charged. Your details are saved, so you can try again or use another card."
       extra={
         card ? (

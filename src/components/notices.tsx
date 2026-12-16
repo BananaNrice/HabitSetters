@@ -16,7 +16,7 @@ export function ErrorNotice({ onRetry }: { onRetry: () => void }) {
         { width: 190, left: 12, color: Colors.white },
         { width: 220, left: 0, color: Colors.ink },
       ]}
-      title="that didn’t stack up."
+      title="That didn’t go through."
       body="Something went wrong on our side, and it’s not you. Try again, or head back to today."
       primary={{ label: 'Try again', onPress: onRetry }}
       secondary={{ label: 'Go to today', onPress: () => { onRetry(); router.replace('/'); } }}
@@ -34,7 +34,7 @@ export function SessionNotice({ onLogin }: { onLogin: () => void }) {
         { width: 190, left: 12, color: Colors.white },
         { width: 220, left: 0, color: Colors.ink },
       ]}
-      title="please log in again."
+      title="Please log in again."
       body="For your security, you were logged out after a while away. Log in and you’ll be right back where you left off."
       primary={{ label: 'Log in again', onPress: onLogin }}
     />
@@ -53,8 +53,8 @@ export function OfflineNotice({ saved, onRetry, onOpenToday }: { saved: { title:
         { width: 190, left: 12, color: Colors.white },
         { width: 220, left: 0, color: Colors.ink },
       ]}
-      title="you’re offline."
-      body="No connection right now. You can still tick off today’s stack, and it will sync when you’re back online."
+      title="You’re offline."
+      body="No connection right now. You can still tick off today’s sets, and it will sync when you’re back online."
       extra={
         saved.length > 0 ? (
           <View style={styles.saved}>
@@ -69,7 +69,7 @@ export function OfflineNotice({ saved, onRetry, onOpenToday }: { saved: { title:
         ) : null
       }
       primary={{ label: 'Try again', onPress: onRetry }}
-      secondary={{ label: 'Open today’s stack', onPress: onOpenToday }}
+      secondary={{ label: 'Open today’s sets', onPress: onOpenToday }}
     />
   );
 }
@@ -86,13 +86,13 @@ export function MembershipEndedNotice({ stacks, days }: { stacks: number; days: 
         { width: 190, left: 12, color: Colors.mist },
         { width: 220, left: 0, color: Colors.mist },
       ]}
-      title="your membership has ended."
-      body="Thank you for a year of stacking. Your reflections and progress are safe. Renew to keep building with the community."
+      title="Your membership has ended."
+      body="Thank you for a year of building habits. Your reflections and progress are safe. Renew to keep building with the community."
       extra={
         stacks + days > 0 ? (
           <View style={[styles.saved, styles.stats]}>
-            <Stat value={stacks} label="stacks completed" />
-            <Stat value={days} label="days stacked" />
+            <Stat value={stacks} label="Sets completed" />
+            <Stat value={days} label="Days completed" />
           </View>
         ) : null
       }
@@ -113,8 +113,8 @@ export function NoMembershipNotice({ onSignOut }: { onSignOut: () => void }) {
         { width: 190, left: 12, color: Colors.mist, dashed: true },
         { width: 220, left: 0, color: Colors.mist },
       ]}
-      title="join the stack."
-      body="Your account is ready, but you don’t have a membership yet. Join to see your daily stack and be part of the community. If you were already a member, tell your coach which email you used."
+      title="Join HabitSetters."
+      body="Your account is ready, but you don’t have a membership yet. Join to see your daily sets and be part of the community. If you were already a member, tell your coach which email you used."
       primary={{ label: 'See membership', onPress: () => setJoining(true) }}
       secondary={{ label: 'Log out', onPress: onSignOut }}
     />

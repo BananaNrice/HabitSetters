@@ -59,7 +59,7 @@ export default function AdminToday() {
     <Screen>
       <AdminHeader name={name} onMemberView={() => setAdminView(false)} />
       <View style={styles.title}>
-        <Heading>today.</Heading>
+        <Heading>Today.</Heading>
         <Text style={Type.body}>{dayLine}</Text>
       </View>
       <View style={styles.tiles}>
@@ -76,7 +76,7 @@ export default function AdminToday() {
       </PressableScale>
 
       <View style={styles.listHead}>
-        <Section>members</Section>
+        <Section>Members</Section>
         <SegmentBox>
           <Chip label="All" selected={filter === 'all'} onPress={() => setFilter('all')} />
           <Chip label="Not done" selected={filter === 'open'} onPress={() => setFilter('open')} />
@@ -85,12 +85,12 @@ export default function AdminToday() {
 
       {problem ? (
         <Card>
-          <Section>something went wrong</Section>
+          <Section>Something went wrong</Section>
           <Body>{problem}</Body>
         </Card>
       ) : loaded && summary.total === 0 ? (
         <Card>
-          <Section>no members yet</Section>
+          <Section>No members yet</Section>
           <Body>People with an active membership will show here. Memberships are added by hand until payments are connected.</Body>
         </Card>
       ) : (
@@ -104,11 +104,11 @@ export default function AdminToday() {
                   <PressableScale accessibilityRole="link" accessibilityLabel={`Open ${m.name}`} onPress={() => router.push({ pathname: '/admin-member', params: { id: m.id } })} style={styles.nameLink}>
                     <Text numberOfLines={1} style={[Type.title, styles.nameText]}>{m.name}</Text>
                   </PressableScale>
-                  <Text style={Type.label}>{m.daysStacked} {m.daysStacked === 1 ? 'day' : 'days'} stacked</Text>
+                  <Text style={Type.label}>{m.daysStacked} {m.daysStacked === 1 ? 'day' : 'days'} completed</Text>
                 </View>
                 <Dots inner={m.inner} outer={m.outer} />
                 {stacked ? (
-                  <Text style={[Type.small, styles.stacked]}>Stacked</Text>
+                  <Text style={[Type.small, styles.stacked]}>Done</Text>
                 ) : (
                   <Button label="Nudge" onPress={() => Alert.alert('Coming soon', 'Nudges will work once push notifications are built.')} style={styles.nudge} />
                 )}

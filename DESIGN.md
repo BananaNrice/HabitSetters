@@ -6,11 +6,11 @@ Every screen, old or new, follows the Option D mockup. Build from the shared pie
 
 | Use | Token | Hex |
 | --- | --- | --- |
-| Main accent, Outer Stack, welcome and reward | `gold` | #E9B936 |
+| Main accent, Outer Set, welcome and reward | `gold` | #E9B936 |
 | Today's block, welcome slab | `sunshine` | #FFD33D |
 | Reflect days | `butter` / `ochre` | #F4DC83 / #C8A449 |
 | Selected card | `butterTint` | #FFF6D9 |
-| Text, primary buttons, Inner Stack accent | `ink` | #111111 |
+| Text, primary buttons, Inner Set accent | `ink` | #111111 |
 | Cards | `mist` | #F4F4F4 |
 | Round buttons, chips, bottom bar | `pill` | #F1F1F1 |
 | Inputs | `field` / `line` | #F7F7F7 / #8A8A8A |
@@ -20,7 +20,7 @@ Every screen, old or new, follows the Option D mockup. Build from the shared pie
 Never write a hex value in a screen. Add a token here first.
 
 ## Type
-`Type.heading` (Outfit 32, lowercase titles ending in a full stop), `Type.section` (Outfit 20), `body`, `title`, `detail`, `small`, `label` (12, caps).
+`Type.heading` (Outfit 32, sentence case: starts with a capital letter, ends in a full stop), `Type.section` (Outfit 20), `body`, `title`, `detail`, `small`, `label` (12, caps).
 
 ## Screen structure
 1. `Screen`: safe area, 20 px sides, fades and rises in each time it is shown.

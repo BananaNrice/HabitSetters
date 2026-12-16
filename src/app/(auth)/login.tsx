@@ -32,7 +32,7 @@ export default function Login() {
   return (
     <Screen>
       <TopBar onBack={() => router.back()} />
-      <Title title="welcome back.">Log in to pick up your stack where you left it.</Title>
+      <Title title="Welcome back.">Log in to pick up your sets where you left them.</Title>
       <View style={styles.form}>
         {demo && <Detail>Demo mode: any valid email and password will work.</Detail>}
         <Field label="Email" value={email} onChangeText={setEmail} error={checkEmail(email)} helper="The email you signed up with" ok="Looks good" autoCapitalize="none" autoComplete="email" keyboardType="email-address" placeholder="you@example.com" />

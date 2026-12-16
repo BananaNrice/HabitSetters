@@ -31,7 +31,7 @@ export default function Forgot() {
   return (
     <Screen>
       <TopBar onBack={() => router.back()} />
-      <Title title={sent ? 'check your email.' : 'forgot your password?'}>
+      <Title title={sent ? 'Check your email.' : 'Forgot your password?'}>
         {sent ? 'If that email has an account, a link to choose a new password is on its way.' : 'Enter the email you signed up with and we’ll send you a link.'}
       </Title>
       {sent ? (

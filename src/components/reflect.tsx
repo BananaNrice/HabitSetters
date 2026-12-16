@@ -68,19 +68,19 @@ export function ReflectDays() {
         <AnnouncementBell />
       </View>
       <View style={styles.title}>
-        <Heading>look what you stacked.</Heading>
+        <Heading>Look what you built.</Heading>
       </View>
 
       <Rise index={0}>
         <View accessibilityLabel="Your month in numbers" style={styles.stats}>
-          <Stat value={stats.month} label={`of ${LAST_PRACTICE_DAY} days stacked`} />
-          <Stat value={written} label="reflections written" />
-          <Stat value={stats.outer} label="outer actions done" />
+          <Stat value={stats.month} label={`Of ${LAST_PRACTICE_DAY} days completed`} />
+          <Stat value={written} label="Reflections written" />
+          <Stat value={stats.outer} label="Outer actions done" />
         </View>
       </Rise>
 
       <Rise index={1}>
-        <Section style={styles.section}>your reflection</Section>
+        <Section style={styles.section}>Your reflection</Section>
         {steps.map((s, i) => (
           <PressableScale key={s.title} accessibilityRole="button" accessibilityLabel={`${s.title}. ${s.detail}`} onPress={s.go} style={styles.step}>
             <View style={[styles.num, s.done && { backgroundColor: Colors.ink }]}>
@@ -98,7 +98,7 @@ export function ReflectDays() {
       <Rise index={2} style={{ marginTop: 'auto', paddingTop: 20 }}>
         <PressableScale accessibilityRole="button" onPress={() => router.push('/next-stack')} style={styles.next}>
           <Icon name="clock" size={20} color={Colors.white} />
-          <Text style={[Type.title, styles.flex, { color: Colors.white }]}>Your next stack unlocks {unlocks}</Text>
+          <Text style={[Type.title, styles.flex, { color: Colors.white }]}>Your next sets unlock {unlocks}</Text>
           <Icon name="forward" size={20} color={Colors.white} />
         </PressableScale>
       </Rise>

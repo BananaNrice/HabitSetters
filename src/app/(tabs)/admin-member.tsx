@@ -75,7 +75,7 @@ export default function AdminMember() {
 
       {problem ? (
         <Card style={{ marginTop: 18 }}>
-          <Section>something went wrong</Section>
+          <Section>Something went wrong</Section>
           <Body>{problem}</Body>
         </Card>
       ) : person && stats ? (
@@ -85,7 +85,7 @@ export default function AdminMember() {
               <Text style={styles.initials}>{initials(person.display_name)}</Text>
             </View>
             <View style={styles.flex}>
-              <Heading>{person.display_name.toLowerCase()}.</Heading>
+              <Heading>{person.display_name}.</Heading>
               {sub ? <Text style={Type.detail}>{sub}</Text> : null}
             </View>
           </View>
@@ -98,9 +98,9 @@ export default function AdminMember() {
           ) : null}
 
           <View style={styles.tiles}>
-            <Tile value={stats.total} label="days stacked" dark />
-            <Tile value={stats.month} label="this month" />
-            <Tile value={`${stats.inner} / ${stats.outer}`} label="inner / outer" />
+            <Tile value={stats.total} label="Days completed" dark />
+            <Tile value={stats.month} label="This month" />
+            <Tile value={`${stats.inner} / ${stats.outer}`} label="Inner / Outer" />
           </View>
 
           {style ? (

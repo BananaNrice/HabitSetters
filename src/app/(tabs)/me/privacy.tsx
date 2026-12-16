@@ -26,7 +26,7 @@ export default function Privacy() {
     <Screen>
       <TopBar onBack={() => router.back()} right={<Logo size={40} />} />
       <View style={styles.title}>
-        <Heading>privacy and your data.</Heading>
+        <Heading>Privacy and your data.</Heading>
         <Text style={[Type.body, { marginTop: 8 }]}>You’re in control. Change these any time.</Text>
       </View>
 
@@ -64,7 +64,7 @@ export default function Privacy() {
 
       {confirming ? (
         <View accessibilityViewIsModal style={styles.confirm}>
-          <Text style={Type.section}>delete your account?</Text>
+          <Text style={Type.section}>Delete your account?</Text>
           <Detail style={{ color: Colors.text }}>
             This permanently deletes your profile, reflections, photos, progress and messages. Membership fees already paid are not refunded.
           </Detail>

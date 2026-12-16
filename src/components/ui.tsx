@@ -70,11 +70,14 @@ export function TopBar({ onBack, right = <Logo /> }: { onBack?: () => void; righ
 
 type TextProps = PropsWithChildren<{ style?: StyleProp<TextStyle> }>;
 
+/** Headings always start with a capital letter, even when the words come from data (a topic, a name). */
+const capitalFirst = (children: ReactNode) => (typeof children === 'string' ? children.charAt(0).toUpperCase() + children.slice(1) : children);
+
 export const Heading = ({ children, style }: TextProps) => (
-  <Text accessibilityRole="header" style={[Type.heading, style]}>{children}</Text>
+  <Text accessibilityRole="header" style={[Type.heading, style]}>{capitalFirst(children)}</Text>
 );
 export const Section = ({ children, style }: TextProps) => (
-  <Text accessibilityRole="header" style={[Type.section, style]}>{children}</Text>
+  <Text accessibilityRole="header" style={[Type.section, style]}>{capitalFirst(children)}</Text>
 );
 export const Body = ({ children, style }: TextProps) => <Text style={[Type.body, style]}>{children}</Text>;
 export const Detail = ({ children, style }: TextProps) => <Text style={[Type.detail, style]}>{children}</Text>;

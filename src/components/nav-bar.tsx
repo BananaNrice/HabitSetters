@@ -18,7 +18,7 @@ type Props = Parameters<NonNullable<ComponentProps<typeof Tabs>['tabBar']>>[0];
 
 const TABS: Record<string, { label: string; icon: IconName }> = {
   index: { label: 'Today', icon: 'today' },
-  stack: { label: 'Stack', icon: 'stack' },
+  sets: { label: 'Sets', icon: 'stack' },
   community: { label: 'Community', icon: 'community' },
   'admin-today': { label: 'Today', icon: 'today' },
   'admin-build': { label: 'Build', icon: 'build' },
@@ -28,7 +28,7 @@ const TABS: Record<string, { label: string; icon: IconName }> = {
 };
 
 // Which tabs each view shows. Admins switch back to the member view from the header link.
-const MEMBER_TABS = ['index', 'stack', 'community', 'me'];
+const MEMBER_TABS = ['index', 'sets', 'community', 'me'];
 const ADMIN_TABS = ['admin-today', 'admin-build', 'admin-content', 'admin-messages'];
 
 const INSET = 8;

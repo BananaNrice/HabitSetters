@@ -163,7 +163,7 @@ export default function AdminContent() {
   return (
     <Screen>
       <AdminHeader name={name} onMemberView={() => setAdminView(false)} />
-      <Title title="announcement.">Members see it behind the bell on Today, and get a push notification.</Title>
+      <Title title="Announcement.">Members see it behind the bell on Today, and get a push notification.</Title>
       <Rise index={0} style={styles.form}>
         <Field label="Announcement" placeholder="Write a note to all members" value={note} onChangeText={setNote} multiline maxLength={5000} />
         {noteProblem ? <Text accessibilityRole="alert" style={[Type.detail, { color: Colors.error }]}>{noteProblem}</Text> : null}
@@ -177,7 +177,7 @@ export default function AdminContent() {
       </Rise>
 
       <View style={{ marginTop: 28 }}>
-        <Title title={editing ? 'edit post.' : 'new post.'} />
+        <Title title={editing ? 'Edit post.' : 'New post.'} />
       </View>
 
       <Rise index={1} style={styles.form}>

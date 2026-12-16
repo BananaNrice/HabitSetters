@@ -21,7 +21,7 @@ export default function MonthlyCheckIn() {
   const { user } = useAuth();
   const { current } = useStacks();
   const month = dayKey(useToday()).slice(0, 7);
-  const topic = current?.topic.trim().toLowerCase() || 'this stack';
+  const topic = current?.topic.trim() || 'this month';
   const [overall, setOverall] = useState(0);
   const [effort, setEffort] = useState<CheckIn['effort'] | ''>('');
   const [reminders, setReminders] = useState<CheckIn['reminders'] | ''>('');
@@ -72,8 +72,8 @@ export default function MonthlyCheckIn() {
           <View style={styles.badge}>
             <Icon name="check" size={28} color={Colors.sunshine} weight={3} />
           </View>
-          <Heading>thank you.</Heading>
-          <Text style={Type.body}>Your coach will read your check-in before building next month’s stack.</Text>
+          <Heading>Thank you.</Heading>
+          <Text style={Type.body}>Your coach will read your check-in before building next month’s sets.</Text>
         </View>
         <Footer>
           <Button label="Back to reflect days" onPress={() => router.back()} />
@@ -89,12 +89,12 @@ export default function MonthlyCheckIn() {
         <Text style={Type.label}>Monthly check-in</Text>
       </View>
       <View style={styles.words}>
-        <Heading>how was {topic} for you?</Heading>
-        <Text style={[Type.body, { marginTop: 8 }]}>A few quick questions. Your coach reads every check-in and uses them to shape the next stack.</Text>
+        <Heading>How was {topic} for you?</Heading>
+        <Text style={[Type.body, { marginTop: 8 }]}>A few quick questions. Your coach reads every check-in and uses them to shape next month’s sets.</Text>
       </View>
 
       <View style={styles.group} accessibilityRole="radiogroup">
-        <Text style={Type.title}>How was this stack overall?</Text>
+        <Text style={Type.title}>How was this month overall?</Text>
         <View style={styles.row}>
           {[1, 2, 3, 4, 5].map((n) => (
             <Choice key={n} flex label={String(n)} on={overall === n} onPress={() => setOverall(n)} />

@@ -9,8 +9,8 @@ export default function Welcome() {
   return (
     <Screen background={Colors.gold}>
       <Body>Welcome to HABITSETTERS</Body>
-      <Heading>stop starting over.</Heading>
-      <Body>Start stacking. Keep building stronger.</Body>
+      <Heading>Stop starting over.</Heading>
+      <Body>Start setting habits. Keep building stronger.</Body>
       <View style={{ flex: 1 }} />
       <Footer>
         <Button label="Log in" onPress={() => router.push('/login')} />

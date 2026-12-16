@@ -49,7 +49,7 @@ export default function AdminBuild() {
     return (
       <Screen>
         <AdminHeader name={name} />
-        <Title title="build a stack." />
+        <Title title="Build the sets." />
         <Body>This page is for admins only.</Body>
       </Screen>
     );
@@ -90,7 +90,7 @@ export default function AdminBuild() {
   };
 
   async function publish() {
-    if (!supabase) return setProblem('Connect Supabase to save stacks.');
+    if (!supabase) return setProblem('Connect Supabase to save sets.');
     setProblem('');
     setSaving(true);
     try {
@@ -116,12 +116,12 @@ export default function AdminBuild() {
     return (
       <Card style={which === 'outer' && styles.outer}>
         <View style={styles.sideHead}>
-          <Section>{which} stack</Section>
+          <Section>{which === 'inner' ? 'Inner Set' : 'Outer Set'}</Section>
           <Detail style={which === 'outer' && { color: Colors.ink }}>{rows.length} of {MAX_TASKS_PER_SIDE} tasks</Detail>
         </View>
         <Field
           hideLabel
-          label={`${which === 'inner' ? 'Inner' : 'Outer'} Stack name`}
+          label={`${which === 'inner' ? 'Inner' : 'Outer'} Set name`}
           value={heading}
           onChangeText={(v) => set(which === 'inner' ? { innerHeading: v } : { outerHeading: v })}
           placeholder={which === 'inner' ? 'Name, e.g. Gratitude Within' : 'Name, e.g. Gratitude in Action'}
@@ -161,7 +161,7 @@ export default function AdminBuild() {
   return (
     <Screen>
       <AdminHeader name={name} />
-      <Title title="build a stack.">Members see 1 to 3 tasks on each side. Their Today screen adapts to what you add.</Title>
+      <Title title="Build the sets.">Members see 1 to 3 tasks on each side. Their Today screen adapts to what you add.</Title>
       <View style={styles.pair}>
         <SelectField label="Month" value={monthName} onPress={chooseMonth} />
         <View style={styles.half}>

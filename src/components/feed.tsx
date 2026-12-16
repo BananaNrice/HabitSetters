@@ -242,7 +242,7 @@ export function Feed({ coach }: { coach: boolean }) {
         {problem ? <Text accessibilityRole="alert" style={[Type.detail, { color: Colors.error }]}>{problem}</Text> : null}
         {posts && shown.length === 0 ? (
           <View style={styles.empty}>
-            <Heading>{reportedOnly ? 'nothing reported.' : 'no posts yet.'}</Heading>
+            <Heading>{reportedOnly ? 'Nothing reported.' : 'No posts yet.'}</Heading>
             <Text style={[Type.body, { marginTop: 10 }]}>{reportedOnly ? 'Reported posts will show up here.' : 'Share how your day is going, a small win, or cheer someone on.'}</Text>
           </View>
         ) : null}
@@ -251,16 +251,16 @@ export function Feed({ coach }: { coach: boolean }) {
           const mineReactions = reactions[p.id] ?? {};
           const chips = EMOJIS.filter((e) => (mineReactions[e]?.length ?? 0) > 0);
           return (
-            <View key={p.id} style={[styles.post, mine && { backgroundColor: Colors.butter }]}>
+            <View key={p.id} style={[styles.post, mine && !p.authorIsCoach && { backgroundColor: Colors.butter }]}>
               <View style={styles.head}>
-                <View style={[styles.avatar, p.authorIsCoach && { backgroundColor: Colors.gold }]}>
+                <View style={styles.avatar}>
                   <Text style={styles.avatarText}>{initials(p.authorName)}</Text>
                 </View>
                 <View style={styles.fill}>
-                  <Text numberOfLines={1} style={styles.who}>
-                    {p.authorName}
-                    {p.authorIsCoach ? '  · Coach' : ''}
-                  </Text>
+                  <View style={styles.whoRow}>
+                    <Text numberOfLines={1} style={[styles.who, styles.whoName]}>{p.authorName}</Text>
+                    {p.authorIsCoach ? <Text style={styles.coachTag}>Coach</Text> : null}
+                  </View>
                   <Text style={Type.detail}>{time(p.createdAt)}</Text>
                 </View>
                 {coach && reports[p.id] ? <Text style={styles.flag}>Reported ×{reports[p.id]}</Text> : null}
@@ -384,6 +384,9 @@ const styles = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   avatar: { width: 40, height: 40, borderRadius: 20, backgroundColor: Colors.pill, alignItems: 'center', justifyContent: 'center' },
   avatarText: { fontFamily: Fonts.section, fontSize: 16, color: Colors.ink },
+  whoRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  whoName: { flexShrink: 1 },
+  coachTag: { overflow: 'hidden', backgroundColor: Colors.gold, color: Colors.ink, fontFamily: Fonts.strong, fontSize: 13, paddingVertical: 2, paddingHorizontal: 8, borderRadius: 8 },
   who: { fontFamily: Fonts.strong, fontSize: 16, color: Colors.ink },
   flag: { overflow: 'hidden', backgroundColor: Colors.ink, color: Colors.white, fontFamily: Fonts.strong, fontSize: 12, paddingVertical: 4, paddingHorizontal: 10, borderRadius: 999 },
   source: { alignSelf: 'flex-start', overflow: 'hidden', backgroundColor: Colors.gold, color: Colors.ink, fontFamily: Fonts.strong, fontSize: 12, letterSpacing: 0.5, paddingVertical: 4, paddingHorizontal: 10, borderRadius: 999 },
