@@ -111,7 +111,7 @@ function AppleJoinScreen({ onBack }: { onBack: () => void }) {
       <View style={styles.page}>
         <TopBar onBack={onBack} right={<Logo />} />
         <View style={styles.title}>
-          <Heading>{isMember ? 'you’re in.' : 'join the stack.'}</Heading>
+          <Heading>{isMember ? 'You’re in.' : 'Join HabitSetters.'}</Heading>
         </View>
 
         <PlanCard />

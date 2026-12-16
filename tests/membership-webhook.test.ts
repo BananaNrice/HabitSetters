@@ -62,7 +62,7 @@ before(async () => {
     );
     insert into public.profiles values ('${A}');
   `);
-  await db.exec(readFileSync('supabase/migrations/20261216000000_store_memberships.sql', 'utf8'));
+  await db.exec(readFileSync('supabase/migrations/20261216010000_store_memberships.sql', 'utf8'));
 });
 
 // Calls the function the way the webhook does, as the server's service role.
