@@ -1,17 +1,28 @@
 // Join the stack (D-Payment) and Payment failed (D-PaymentFailed).
 // No card details are ever typed into this app. Membership is an Apple in-app subscription run
-// through RevenueCat (src/lib/purchases.ts). Until a build switches payments on, the Pay button
+// through RevenueCat (src/lib/purchases.ts), sold from our own screen with the App Store price.
+// Until a build switches payments on, the Pay button
 // says payments are coming soon, exactly as in v1.
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Alert, StyleSheet, Text, View } from 'react-native';
-import RevenueCatUI, { PAYWALL_RESULT } from 'react-native-purchases-ui';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Colors, Fonts, Type } from '@/constants/theme';
 import { useAuth } from '@/lib/auth';
-import { MEMBER_ENTITLEMENT, ensurePurchases, paymentsEnabled, restoreMembership, useMemberEntitlement } from '@/lib/purchases';
+import type { LegalDoc } from '@/lib/legal-text';
+import {
+  buyMembership,
+  loadMemberPackage,
+  paymentsEnabled,
+  periodWords,
+  purchaseFailure,
+  restoreMembership,
+  useMemberEntitlement,
+  type PurchasesPackage,
+} from '@/lib/purchases';
 import { useStacks } from '@/lib/stack-data';
 
+import { LegalDocument } from './legal-page';
 import { StatusScreen } from './status-screen';
 import { Button, Heading, Logo, TopBar } from './ui';
 
@@ -44,60 +55,63 @@ export function JoinScreen({ onBack }: { onBack: () => void }) {
   );
 }
 
-function PlanCard() {
+function PlanCard({ price = '$120', per = 'CAD per year' }: { price?: string; per?: string }) {
   return (
-    <View accessible accessibilityLabel="Founding member, November 2026 to December 2027, 120 dollars Canadian per year" style={styles.plan}>
+    <View accessible accessibilityLabel={`Founding member, November 2026 to December 2027, ${price} ${per}`} style={styles.plan}>
       <View style={styles.flex}>
         <Text style={styles.tag}>Founding member</Text>
         <Text style={[Type.detail, { marginTop: 4 }]}>Nov 2026 to Dec 2027</Text>
       </View>
       <View style={styles.price}>
-        <Text style={styles.amount}>$120</Text>
-        <Text style={Type.label}>CAD per year</Text>
+        <Text style={styles.amount}>{price}</Text>
+        <Text style={Type.label}>{per}</Text>
       </View>
     </View>
   );
 }
 
-/** Join with an Apple subscription through RevenueCat's paywall. Only used when payments are switched on. */
+/** Join with an Apple subscription bought through RevenueCat. Only used when payments are switched on. */
 function AppleJoinScreen({ onBack }: { onBack: () => void }) {
   const { user } = useAuth();
   const { reload } = useStacks();
-  const { isMember, loading, refresh } = useMemberEntitlement(user?.id ?? null);
+  const userId = user?.id ?? null;
+  const { isMember, loading, refresh } = useMemberEntitlement(userId);
+  const { pkg, state: packageState, retry } = useMemberPackage(userId);
   const [busy, setBusy] = useState<'pay' | 'restore' | null>(null);
+  const [reading, setReading] = useState<LegalDoc | null>(null);
 
-  // The server adds the membership row once RevenueCat tells it about the purchase, so reload a moment later.
+  // The server adds the membership row once RevenueCat tells it about the purchase, so reload after.
   async function unlock() {
     await refresh();
     await reload();
   }
 
   async function pay() {
-    if (!user) return;
+    if (!userId || !pkg) return;
     setBusy('pay');
     try {
-      await ensurePurchases(user.id);
-      const result = await RevenueCatUI.presentPaywallIfNeeded({ requiredEntitlementIdentifier: MEMBER_ENTITLEMENT });
-      if (result === PAYWALL_RESULT.PURCHASED || result === PAYWALL_RESULT.RESTORED || result === PAYWALL_RESULT.NOT_PRESENTED) {
-        await unlock();
-      } else if (result === PAYWALL_RESULT.ERROR) {
-        Alert.alert('Payment didn’t finish', 'Try again in a moment. If you already paid, tap Restore purchases.');
-      }
+      await buyMembership(userId, pkg);
+      await unlock();
     } catch (error) {
-      console.warn('Paywall failed', error);
-      Alert.alert('Payment isn’t available right now', 'Try again in a moment.');
+      const failure = purchaseFailure(error);
+      if (failure === 'pending') {
+        Alert.alert('Waiting for approval', 'Apple is waiting for this purchase to be approved. Your membership starts once it is.');
+      } else if (failure === 'failed') {
+        console.warn('Purchase failed', error);
+        Alert.alert('Payment didn’t finish', 'You haven’t been charged. Try again in a moment, or tap Restore purchases if you already paid.');
+      }
     } finally {
       setBusy(null);
     }
   }
 
   async function restore() {
-    if (!user) return;
+    if (!userId) return;
     setBusy('restore');
     try {
-      const found = await restoreMembership(user.id);
+      const found = await restoreMembership(userId);
       if (found) await unlock();
-      else Alert.alert('No membership found', 'This Apple account has no HABITSETTERS membership to restore.');
+      else Alert.alert('No membership found', 'This Apple account has no HabitSetters membership to restore.');
     } catch (error) {
       console.warn('Restore failed', error);
       Alert.alert('Couldn’t restore', 'Try again in a moment.');
@@ -105,6 +119,11 @@ function AppleJoinScreen({ onBack }: { onBack: () => void }) {
       setBusy(null);
     }
   }
+
+  if (reading) return <LegalDocument doc={reading} onBack={() => setReading(null)} />;
+
+  const period = periodWords(pkg?.product.subscriptionPeriod) ?? 'year';
+  const price = pkg?.product.priceString;
 
   return (
     <SafeAreaView style={styles.fill}>
@@ -114,7 +133,7 @@ function AppleJoinScreen({ onBack }: { onBack: () => void }) {
           <Heading>{isMember ? 'You’re in.' : 'Join HabitSetters.'}</Heading>
         </View>
 
-        <PlanCard />
+        <PlanCard price={price ?? (packageState === 'loading' ? '…' : '$120')} per={price ? `per ${period}` : 'CAD per year'} />
 
         <View style={styles.note}>
           {isMember ? (
@@ -122,25 +141,81 @@ function AppleJoinScreen({ onBack }: { onBack: () => void }) {
               <Text style={Type.title}>Your membership is active</Text>
               <Text style={[Type.body, { marginTop: 4 }]}>It can take a minute for everything to unlock. You can manage or cancel it in your Apple account settings.</Text>
             </>
+          ) : packageState === 'missing' || packageState === 'error' ? (
+            <>
+              <Text style={Type.title}>Membership isn’t available right now</Text>
+              <Text style={[Type.body, { marginTop: 4 }]}>We couldn’t load the price from the App Store. Check your connection and try again.</Text>
+            </>
           ) : (
             <>
               <Text style={Type.title}>You pay through Apple</Text>
-              <Text style={[Type.body, { marginTop: 4 }]}>We never see your card. You can manage or cancel your membership in your Apple account settings.</Text>
+              <Text style={[Type.body, { marginTop: 4 }]}>We never see your card.</Text>
             </>
           )}
         </View>
 
         <View style={styles.footer}>
+          {!isMember && price ? (
+            <Text style={[Type.detail, styles.terms]}>
+              {price} per {period}. Your membership renews automatically each {period} until you cancel. Apple charges your account when you confirm. Cancel any time in your Apple account settings, at least 24 hours before it renews.
+            </Text>
+          ) : null}
           {isMember ? (
             <Button label="Done" onPress={() => void unlock().finally(onBack)} />
+          ) : packageState === 'missing' || packageState === 'error' ? (
+            <Button label="Try again" onPress={retry} />
           ) : (
-            <Button label="Continue" loading={busy === 'pay'} disabled={loading || busy !== null || !user} onPress={() => void pay()} />
+            <Button
+              label={price ? `Join for ${price}` : 'Join'}
+              loading={busy === 'pay' || packageState === 'loading'}
+              disabled={loading || busy !== null || !pkg}
+              onPress={() => void pay()}
+            />
           )}
-          <Button label="Restore purchases" variant="text" loading={busy === 'restore'} disabled={busy !== null || !user} onPress={() => void restore()} />
+          <Button label="Restore purchases" variant="text" loading={busy === 'restore'} disabled={busy !== null || !userId} onPress={() => void restore()} />
+          <View style={styles.links}>
+            <Text accessibilityRole="link" style={Type.small} onPress={() => setReading('terms')}>Terms</Text>
+            <Text style={Type.detail}>·</Text>
+            <Text accessibilityRole="link" style={Type.small} onPress={() => setReading('privacy')}>Privacy policy</Text>
+          </View>
         </View>
       </View>
     </SafeAreaView>
   );
+}
+
+type PackageState = 'loading' | 'ready' | 'missing' | 'error';
+
+/** Loads the membership package and its App Store price from RevenueCat's current offering. */
+function useMemberPackage(userId: string | null) {
+  const [pkg, setPkg] = useState<PurchasesPackage | null>(null);
+  const [state, setState] = useState<PackageState>('loading');
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    if (!userId) return;
+    let active = true;
+    loadMemberPackage(userId)
+      .then((found) => {
+        if (!active) return;
+        setPkg(found);
+        setState(found ? 'ready' : 'missing');
+      })
+      .catch((error: unknown) => {
+        console.warn('Could not load the membership from RevenueCat', error);
+        if (active) setState('error');
+      });
+    return () => {
+      active = false;
+    };
+  }, [userId, attempt]);
+
+  const retry = useCallback(() => {
+    setState('loading');
+    setAttempt((n) => n + 1);
+  }, []);
+
+  return { pkg, state, retry };
 }
 
 export function PaymentFailedScreen({ onTryAgain, onBack, card, amount }: { onTryAgain: () => void; onBack: () => void; card?: string; amount?: string }) {
@@ -183,5 +258,7 @@ const styles = StyleSheet.create({
   amount: { ...Type.heading },
   note: { marginTop: 20, paddingHorizontal: 8 },
   footer: { marginTop: 'auto', gap: 4, paddingTop: 20 },
+  terms: { paddingHorizontal: 8, marginBottom: 8 },
+  links: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8, paddingTop: 4 },
   cardRow: { marginTop: 24, paddingVertical: 14, paddingHorizontal: 18, borderRadius: 20, backgroundColor: Colors.mist, flexDirection: 'row', alignItems: 'center', gap: 12 },
 });
