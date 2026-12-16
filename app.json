@@ -10,7 +10,8 @@
     "userInterfaceStyle": "light",
     "ios": {
       "icon": "./assets/expo.icon",
-      "supportsTablet": false
+      "supportsTablet": false,
+      "bundleIdentifier": "com.jimbert12.habitsetters"
     },
     "plugins": [
       "expo-router",
@@ -61,6 +62,10 @@
     "updates": {
       "url": "https://u.expo.dev/614be1a7-05d2-414d-86cb-dd60e3abb5d5"
     },
-    "android": {}
+    "android": {
+      "permissions": [
+        "android.permission.RECORD_AUDIO"
+      ]
+    }
   }
 }
