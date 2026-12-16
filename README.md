@@ -59,4 +59,15 @@ EXPO_PUBLIC_REVENUECAT_IOS_KEY=appl_...   # RevenueCat public App Store key, nev
 EXPO_PUBLIC_PAYMENTS_ENABLED=1
 ```
 
-RevenueCat has native code, so test it in a development build (`npx eas-cli@latest build --profile development --platform ios`), not Expo Go. The member's Supabase user id is their RevenueCat app user id, and the paywall unlocks the `member` entitlement. Access to members-only data still comes from `public.memberships`, which only the server writes, so a RevenueCat webhook to the server is needed before paid members get in on their own.
+RevenueCat has native code, so test it in a development build (`npx eas-cli@latest build --profile development --platform ios`), not Expo Go. The member's Supabase user id is their RevenueCat app user id, and the paywall unlocks the `member` entitlement. Access to members-only data still comes from `public.memberships`, which only the server writes. The RevenueCat webhook (`supabase/functions/revenuecat-webhook`) keeps it in step with purchases, renewals, cancellations, refunds and expiries.
+
+### Turn on the webhook
+
+1. Apply the schema (`npx supabase db push`), which adds `apply_store_membership`.
+2. Make a long random secret, for example `openssl rand -hex 32`, and set it:
+   `npx supabase secrets set REVENUECAT_WEBHOOK_SECRET="Bearer <secret>"`
+   On the dev project only, also set `REVENUECAT_ALLOW_SANDBOX=1` so TestFlight purchases count.
+3. Deploy: `npx supabase functions deploy revenuecat-webhook --no-verify-jwt`
+4. In RevenueCat, Integrations > Webhooks: URL `https://<project-ref>.supabase.co/functions/v1/revenuecat-webhook`, Authorization header `Bearer <secret>` (the same value as step 2). Send a test event; the function answers `ignored: test event`.
+
+Memberships use UTC days and end on the day after the Apple expiry time. A TRANSFER event (an Apple ID moving to another account) is not handled; the coach fixes those by hand.

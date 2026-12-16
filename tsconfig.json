@@ -19,6 +19,7 @@
   ],
   "exclude": [
     "node_modules",
-    "tests"
+    "tests",
+    "supabase/functions/**/index.ts"
   ]
 }
