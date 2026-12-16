@@ -13,12 +13,23 @@ export function hasMemberEntitlement(info: { entitlements: { active: Record<stri
   return Boolean(info?.entitlements.active[MEMBER_ENTITLEMENT]);
 }
 
-type PackageLike = { packageType: string };
+type PackageLike = { identifier: string; packageType: string };
 
-/** The package to sell: the offering's annual one, or its first package if no annual one is set up. */
-export function pickMemberPackage<P extends PackageLike>(offering: { annual: P | null; availablePackages: P[] } | null | undefined): P | null {
-  if (!offering) return null;
-  return offering.annual ?? offering.availablePackages[0] ?? null;
+/** The plans to sell, in order: annual first, then monthly, then any other package in the offering. */
+export function memberPackages<P extends PackageLike>(offering: { annual: P | null; monthly: P | null; availablePackages: P[] } | null | undefined): P[] {
+  if (!offering) return [];
+  const ordered = [offering.annual, offering.monthly, ...offering.availablePackages].filter((p): p is P => p != null);
+  return ordered.filter((p, i) => ordered.findIndex((q) => q.identifier === p.identifier) === i);
+}
+
+/** The first plan to sell, or null when the offering has none. */
+export function pickMemberPackage<P extends PackageLike>(offering: { annual: P | null; monthly: P | null; availablePackages: P[] } | null | undefined): P | null {
+  return memberPackages(offering)[0] ?? null;
+}
+
+/** "Yearly" for P1Y, "Monthly" for P1M, and the store's own title for anything else. */
+export function planName(iso: string | null | undefined, fallback: string): string {
+  return { P1Y: 'Yearly', P1M: 'Monthly', P1W: 'Weekly' }[iso ?? ''] ?? fallback;
 }
 
 /** "year" for P1Y, "3 months" for P3M, and so on. Null when the store gives no period. */

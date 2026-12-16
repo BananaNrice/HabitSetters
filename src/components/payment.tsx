@@ -12,9 +12,10 @@ import { useAuth } from '@/lib/auth';
 import type { LegalDoc } from '@/lib/legal-text';
 import {
   buyMembership,
-  loadMemberPackage,
+  loadMemberPackages,
   paymentsEnabled,
   periodWords,
+  planName,
   purchaseFailure,
   restoreMembership,
   useMemberEntitlement,
@@ -24,7 +25,7 @@ import { useStacks } from '@/lib/stack-data';
 
 import { LegalDocument } from './legal-page';
 import { StatusScreen } from './status-screen';
-import { Button, Heading, Logo, TopBar } from './ui';
+import { Button, Heading, Logo, Option, TopBar } from './ui';
 
 export function JoinScreen({ onBack }: { onBack: () => void }) {
   const [failed, setFailed] = useState(false);
@@ -76,7 +77,10 @@ function AppleJoinScreen({ onBack }: { onBack: () => void }) {
   const { reload } = useStacks();
   const userId = user?.id ?? null;
   const { isMember, loading, refresh } = useMemberEntitlement(userId);
-  const { pkg, state: packageState, retry } = useMemberPackage(userId);
+  const { packages, state: packageState, retry } = useMemberPackages(userId);
+  const [chosenId, setChosenId] = useState<string | null>(null);
+  // Yearly is first, so it is chosen until the member picks another plan.
+  const pkg = packages.find((p) => p.identifier === chosenId) ?? packages[0] ?? null;
   const [busy, setBusy] = useState<'pay' | 'restore' | null>(null);
   const [reading, setReading] = useState<LegalDoc | null>(null);
 
@@ -133,7 +137,21 @@ function AppleJoinScreen({ onBack }: { onBack: () => void }) {
           <Heading>{isMember ? 'You’re in.' : 'Join HabitSetters.'}</Heading>
         </View>
 
-        <PlanCard price={price ?? (packageState === 'loading' ? '…' : '$120')} per={price ? `per ${period}` : 'CAD per year'} />
+        {packages.length > 1 && !isMember ? (
+          <View accessibilityRole="radiogroup" style={styles.plans}>
+            {packages.map((p) => (
+              <Option
+                key={p.identifier}
+                title={planName(p.product.subscriptionPeriod, p.product.title)}
+                detail={`${p.product.priceString} per ${periodWords(p.product.subscriptionPeriod) ?? 'period'}`}
+                selected={p.identifier === pkg?.identifier}
+                onPress={() => setChosenId(p.identifier)}
+              />
+            ))}
+          </View>
+        ) : (
+          <PlanCard price={price ?? (packageState === 'loading' ? '…' : '$120')} per={price ? `per ${period}` : 'CAD per year'} />
+        )}
 
         <View style={styles.note}>
           {isMember ? (
@@ -186,20 +204,20 @@ function AppleJoinScreen({ onBack }: { onBack: () => void }) {
 
 type PackageState = 'loading' | 'ready' | 'missing' | 'error';
 
-/** Loads the membership package and its App Store price from RevenueCat's current offering. */
-function useMemberPackage(userId: string | null) {
-  const [pkg, setPkg] = useState<PurchasesPackage | null>(null);
+/** Loads the membership plans and their App Store prices from RevenueCat's current offering. */
+function useMemberPackages(userId: string | null) {
+  const [packages, setPackages] = useState<PurchasesPackage[]>([]);
   const [state, setState] = useState<PackageState>('loading');
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     if (!userId) return;
     let active = true;
-    loadMemberPackage(userId)
+    loadMemberPackages(userId)
       .then((found) => {
         if (!active) return;
-        setPkg(found);
-        setState(found ? 'ready' : 'missing');
+        setPackages(found);
+        setState(found.length > 0 ? 'ready' : 'missing');
       })
       .catch((error: unknown) => {
         console.warn('Could not load the membership from RevenueCat', error);
@@ -215,7 +233,7 @@ function useMemberPackage(userId: string | null) {
     setAttempt((n) => n + 1);
   }, []);
 
-  return { pkg, state, retry };
+  return { packages, state, retry };
 }
 
 export function PaymentFailedScreen({ onTryAgain, onBack, card, amount }: { onTryAgain: () => void; onBack: () => void; card?: string; amount?: string }) {
@@ -259,6 +277,7 @@ const styles = StyleSheet.create({
   note: { marginTop: 20, paddingHorizontal: 8 },
   footer: { marginTop: 'auto', gap: 4, paddingTop: 20 },
   terms: { paddingHorizontal: 8, marginBottom: 8 },
+  plans: { marginTop: 16, gap: 10 },
   links: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8, paddingTop: 4 },
   cardRow: { marginTop: 24, paddingVertical: 14, paddingHorizontal: 18, borderRadius: 20, backgroundColor: Colors.mist, flexDirection: 'row', alignItems: 'center', gap: 12 },
 });
