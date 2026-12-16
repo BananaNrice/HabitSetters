@@ -9,6 +9,8 @@ import { supabase } from './supabase';
 export const MAX_PHOTOS = 4;
 const BUCKET = 'reflection-photos';
 export const FEED_BUCKET = 'feed';
+export const AVATAR_BUCKET = 'avatars';
+const AVATAR_SIZE = 512;
 const MAX_WIDTH = 1600;
 
 /** A photo chosen on this phone that has not been uploaded yet. */
@@ -64,9 +66,9 @@ export async function removePhotoFiles(client: SupabaseClient, paths: string[], 
   if (error) throw new Error(error.message);
 }
 
-/** Every photo file a member has uploaded (reflections and feed), removed before their account is deleted. */
+/** Every photo file a member has uploaded (reflections, feed and profile photo), removed before their account is deleted. */
 export async function deleteAllPhotos(client: SupabaseClient, userId: string) {
-  for (const bucket of [BUCKET, FEED_BUCKET]) {
+  for (const bucket of [BUCKET, FEED_BUCKET, AVATAR_BUCKET]) {
     for (;;) {
       const { data, error } = await client.storage.from(bucket).list(userId, { limit: 100 });
       if (error) throw new Error(error.message);
@@ -74,6 +76,46 @@ export async function deleteAllPhotos(client: SupabaseClient, userId: string) {
       await removePhotoFiles(client, data.map((file) => `${userId}/${file.name}`), bucket);
     }
   }
+}
+
+/** Lets the person pick a photo and crop it square. Null if they cancel. */
+export async function pickProfilePhoto(source: 'library' | 'camera'): Promise<PickedPhoto | null> {
+  if (source === 'camera') {
+    const permission = await ImagePicker.requestCameraPermissionsAsync();
+    if (!permission.granted) throw new Error('camera-denied');
+  }
+  const options: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], allowsEditing: true, aspect: [1, 1], quality: 1, exif: false };
+  const result = source === 'camera' ? await ImagePicker.launchCameraAsync(options) : await ImagePicker.launchImageLibraryAsync(options);
+  const asset = result.canceled ? null : result.assets[0];
+  return asset ? { uri: asset.uri, width: asset.width } : null;
+}
+
+/**
+ * Saves a new profile photo: a small square JPEG (about 50 KB) in the person's own folder.
+ * The old file is removed once the new one is in place. Returns the new path.
+ */
+export async function saveProfilePhoto(client: SupabaseClient, userId: string, photo: PickedPhoto, oldPath: string | null): Promise<string> {
+  const context = ImageManipulator.manipulate(photo.uri);
+  context.resize({ width: Math.min(AVATAR_SIZE, photo.width) });
+  const image = await context.renderAsync();
+  const saved = await image.saveAsync({ format: SaveFormat.JPEG, compress: 0.75 });
+  const bytes = await (await fetch(saved.uri)).arrayBuffer();
+  const path = `${userId}/${randomName()}.jpg`;
+  const { error } = await client.storage.from(AVATAR_BUCKET).upload(path, bytes, { contentType: 'image/jpeg' });
+  if (error) throw new Error(error.message);
+  const { error: saveError } = await client.from('profiles').update({ avatar_path: path }).eq('id', userId);
+  if (saveError) {
+    await client.storage.from(AVATAR_BUCKET).remove([path]);
+    throw new Error(saveError.message);
+  }
+  if (oldPath) await client.storage.from(AVATAR_BUCKET).remove([oldPath]);
+  return path;
+}
+
+export async function removeProfilePhoto(client: SupabaseClient, userId: string, oldPath: string | null) {
+  const { error } = await client.from('profiles').update({ avatar_path: null }).eq('id', userId);
+  if (error) throw new Error(error.message);
+  if (oldPath) await client.storage.from(AVATAR_BUCKET).remove([oldPath]);
 }
 
 /** Short-lived links for showing private photos. Each path maps to its link. */

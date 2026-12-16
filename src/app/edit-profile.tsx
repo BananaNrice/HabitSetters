@@ -1,13 +1,19 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Alert, StyleSheet, Text, View } from 'react-native';
 
 import { Field } from '@/components/field';
+import { PersonAvatar } from '@/components/person-avatar';
+import { PressableScale } from '@/components/pressable-scale';
 import { Rise } from '@/components/rise';
-import { Avatar, Button, Detail, Footer, Label, Option, Screen, TopBar } from '@/components/ui';
-import { Colors } from '@/constants/theme';
+import { Button, Detail, Footer, Label, Option, Screen, TopBar } from '@/components/ui';
+import { Colors, Fonts } from '@/constants/theme';
+import { useAuth } from '@/lib/auth';
+import { forgetAvatar, useAvatar } from '@/lib/avatars';
 import { SUPPORT_STYLES } from '@/lib/member-data';
+import { pickProfilePhoto, removeProfilePhoto, saveProfilePhoto } from '@/lib/photos';
 import { useMemberData } from '@/lib/store';
+import { supabase } from '@/lib/supabase';
 import { useDisplayName } from '@/lib/use-display-name';
 import { checkName } from '@/lib/validation';
 
@@ -17,6 +23,52 @@ export default function EditProfile() {
   const [name, setName] = useState(current);
   const [why, setWhy] = useState(data.why);
   const [style, setStyle] = useState(data.supportStyle);
+  const { user } = useAuth();
+  const me = user?.id ?? '';
+  const photo = useAvatar(me);
+  const [busy, setBusy] = useState(false);
+  const [photoProblem, setPhotoProblem] = useState('');
+
+  async function choosePhoto(source: 'library' | 'camera') {
+    if (!supabase || !me) return;
+    setPhotoProblem('');
+    try {
+      const picked = await pickProfilePhoto(source);
+      if (!picked) return;
+      setBusy(true);
+      await saveProfilePhoto(supabase, me, picked, photo?.path ?? null);
+      forgetAvatar(me);
+    } catch (error) {
+      setPhotoProblem(error instanceof Error && error.message === 'camera-denied'
+        ? 'Allow camera access in Settings to take a photo.'
+        : 'Could not save your photo. Check your connection and try again.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function dropPhoto() {
+    if (!supabase || !me) return;
+    setBusy(true);
+    setPhotoProblem('');
+    try {
+      await removeProfilePhoto(supabase, me, photo?.path ?? null);
+      forgetAvatar(me);
+    } catch {
+      setPhotoProblem('Could not remove your photo. Try again.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function photoOptions() {
+    Alert.alert('Profile photo', 'Everyone in the HabitSetters community can see it.', [
+      { text: 'Choose from library', onPress: () => choosePhoto('library') },
+      { text: 'Take a photo', onPress: () => choosePhoto('camera') },
+      ...(photo ? [{ text: 'Remove photo', style: 'destructive' as const, onPress: dropPhoto }] : []),
+      { text: 'Cancel', style: 'cancel' as const },
+    ]);
+  }
 
   function save() {
     update((d) => ({ ...d, displayName: name.trim(), why: why.trim(), supportStyle: style }));
@@ -27,8 +79,25 @@ export default function EditProfile() {
     <Screen>
       <TopBar onBack={() => router.back()} right={<Label>Edit profile</Label>} />
       <View style={styles.person}>
-        <Avatar name={name} color={Colors.butter} />
-        <Detail style={styles.flex}>Your initials show here. Photos are coming later.</Detail>
+        <PressableScale
+          accessibilityRole="button"
+          accessibilityLabel={photo ? 'Change profile photo' : 'Add profile photo'}
+          disabled={busy}
+          onPress={photoOptions}
+          style={styles.photo}>
+          <PersonAvatar peer={me} name={name} size={84} color={Colors.butter} />
+          {busy ? (
+            <View style={styles.busy}>
+              <ActivityIndicator color={Colors.white} />
+            </View>
+          ) : null}
+        </PressableScale>
+        <View style={styles.flex}>
+          <PressableScale accessibilityRole="button" disabled={busy} onPress={photoOptions} style={styles.photoButton}>
+            <Text style={styles.photoButtonText}>{photo ? 'Change photo' : 'Add photo'}</Text>
+          </PressableScale>
+          <Detail>{photoProblem || 'Shows in chats, the feed and your profile.'}</Detail>
+        </View>
       </View>
       <View style={styles.fields}>
         <Field label="Display name" value={name} onChangeText={setName} error={checkName(name)} helper="This is what we call you in the app." maxLength={40} autoComplete="nickname" />
@@ -53,6 +122,10 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   inset: { marginHorizontal: 8 },
   person: { flexDirection: 'row', alignItems: 'center', gap: 16, paddingHorizontal: 8, marginTop: 20 },
+  photo: { width: 84, height: 84, borderRadius: 42 },
+  busy: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, borderRadius: 42, backgroundColor: 'rgba(0,0,0,0.35)', alignItems: 'center', justifyContent: 'center' },
+  photoButton: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center' },
+  photoButtonText: { fontFamily: Fonts.strong, fontSize: 16, color: Colors.ink, textDecorationLine: 'underline' },
   fields: { marginTop: 20, marginHorizontal: 8, gap: 20 },
   support: { marginTop: 20, gap: 8 },
 });
