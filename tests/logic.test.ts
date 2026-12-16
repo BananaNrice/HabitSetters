@@ -7,6 +7,7 @@ import { sampleStack } from '../src/lib/sample-stack';
 import { nextTime, planReminders, reminderTimes } from '../src/lib/reminders';
 import { countStackedDays, isReflectDay } from '../src/lib/stack';
 import { checkDob, checkPassword, dobToIso, formatDob } from '../src/lib/validation';
+import { hasMemberEntitlement, paymentsSwitchedOn } from '../src/lib/membership-entitlement';
 
 const now = new Date(2026, 11, 3);
 
@@ -260,4 +261,18 @@ test('feed links: first https link is found, and page details are read', () => {
   assert.equal(meta(html, 'og:title'), 'Gratitude & growth');
   assert.equal(meta(html, 'og:image'), 'https://x.com/i.jpg');
   assert.equal(meta(html, 'og:site_name'), null);
+});
+
+test('payments stay off unless the flag, the key and iOS are all set', () => {
+  assert.equal(paymentsSwitchedOn({ flag: '1', iosKey: 'appl_x', platform: 'ios' }), true);
+  assert.equal(paymentsSwitchedOn({ flag: '0', iosKey: 'appl_x', platform: 'ios' }), false);
+  assert.equal(paymentsSwitchedOn({ flag: '1', iosKey: '', platform: 'ios' }), false);
+  assert.equal(paymentsSwitchedOn({ flag: '1', iosKey: 'appl_x', platform: 'web' }), false);
+  assert.equal(paymentsSwitchedOn({ platform: 'ios' }), false);
+});
+
+test('member entitlement is read from active entitlements only', () => {
+  assert.equal(hasMemberEntitlement({ entitlements: { active: { member: {} } } }), true);
+  assert.equal(hasMemberEntitlement({ entitlements: { active: {} } }), false);
+  assert.equal(hasMemberEntitlement(null), false);
 });

@@ -13,6 +13,7 @@ import { supabase } from '@/lib/supabase';
 import { supportUrl } from '@/lib/support';
 import { useStacks } from '@/lib/stack-data';
 import { useViewMode } from '@/lib/view-mode';
+import { paymentsEnabled } from '@/lib/purchases';
 
 export default function Settings() {
   const { signOut, user } = useAuth();
@@ -67,7 +68,7 @@ export default function Settings() {
         <Text accessibilityRole="header" style={styles.group}>Membership</Text>
         <PressableScale accessibilityRole="button" onPress={() => router.push('/payment')} style={styles.membership}>
           <Text style={[Type.title, styles.flex]}>Payment and membership</Text>
-          <Text style={[Type.detail, { color: Colors.ink }]}>Coming soon</Text>
+          {paymentsEnabled ? null : <Text style={[Type.detail, { color: Colors.ink }]}>Coming soon</Text>}
         </PressableScale>
       </Rise>
       {isCoach ? (

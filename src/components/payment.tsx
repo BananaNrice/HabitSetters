@@ -1,17 +1,24 @@
 // Join the stack (D-Payment) and Payment failed (D-PaymentFailed).
-// No card details are ever typed into this app. Card payment will be handed to a payment provider
-// (Stripe) once Cher has an account, so for now the Pay button says payments are coming soon.
+// No card details are ever typed into this app. Membership is an Apple in-app subscription run
+// through RevenueCat (src/lib/purchases.ts). Until a build switches payments on, the Pay button
+// says payments are coming soon, exactly as in v1.
 import { useState } from 'react';
 import { Alert, StyleSheet, Text, View } from 'react-native';
+import RevenueCatUI, { PAYWALL_RESULT } from 'react-native-purchases-ui';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Colors, Fonts, Type } from '@/constants/theme';
+import { useAuth } from '@/lib/auth';
+import { MEMBER_ENTITLEMENT, ensurePurchases, paymentsEnabled, restoreMembership, useMemberEntitlement } from '@/lib/purchases';
+import { useStacks } from '@/lib/stack-data';
 
 import { StatusScreen } from './status-screen';
 import { Button, Heading, Logo, TopBar } from './ui';
 
 export function JoinScreen({ onBack }: { onBack: () => void }) {
   const [failed, setFailed] = useState(false);
+  // Fixed for the whole build, so the hooks below always run in the same order.
+  if (paymentsEnabled) return <AppleJoinScreen onBack={onBack} />;
   if (failed) return <PaymentFailedScreen onTryAgain={() => setFailed(false)} onBack={onBack} />;
   return (
     <SafeAreaView style={styles.fill}>
@@ -21,16 +28,7 @@ export function JoinScreen({ onBack }: { onBack: () => void }) {
           <Heading>join the stack.</Heading>
         </View>
 
-        <View accessible accessibilityLabel="Founding member, November 2026 to December 2027, 120 dollars Canadian per year" style={styles.plan}>
-          <View style={styles.flex}>
-            <Text style={styles.tag}>Founding member</Text>
-            <Text style={[Type.detail, { marginTop: 4 }]}>Nov 2026 to Dec 2027</Text>
-          </View>
-          <View style={styles.price}>
-            <Text style={styles.amount}>$120</Text>
-            <Text style={Type.label}>CAD per year</Text>
-          </View>
-        </View>
+        <PlanCard />
 
         <View style={styles.note}>
           <Text style={Type.title}>Card payment is coming soon</Text>
@@ -40,6 +38,105 @@ export function JoinScreen({ onBack }: { onBack: () => void }) {
         <View style={styles.footer}>
           <Button label="Pay $120 CAD" onPress={() => Alert.alert('Coming soon', 'Paying in the app will be added soon.')} />
           {__DEV__ ? <Button label="Preview: payment failed" variant="text" onPress={() => setFailed(true)} /> : <View style={{ height: 44 }} />}
+        </View>
+      </View>
+    </SafeAreaView>
+  );
+}
+
+function PlanCard() {
+  return (
+    <View accessible accessibilityLabel="Founding member, November 2026 to December 2027, 120 dollars Canadian per year" style={styles.plan}>
+      <View style={styles.flex}>
+        <Text style={styles.tag}>Founding member</Text>
+        <Text style={[Type.detail, { marginTop: 4 }]}>Nov 2026 to Dec 2027</Text>
+      </View>
+      <View style={styles.price}>
+        <Text style={styles.amount}>$120</Text>
+        <Text style={Type.label}>CAD per year</Text>
+      </View>
+    </View>
+  );
+}
+
+/** Join with an Apple subscription through RevenueCat's paywall. Only used when payments are switched on. */
+function AppleJoinScreen({ onBack }: { onBack: () => void }) {
+  const { user } = useAuth();
+  const { reload } = useStacks();
+  const { isMember, loading, refresh } = useMemberEntitlement(user?.id ?? null);
+  const [busy, setBusy] = useState<'pay' | 'restore' | null>(null);
+
+  // The server adds the membership row once RevenueCat tells it about the purchase, so reload a moment later.
+  async function unlock() {
+    await refresh();
+    await reload();
+  }
+
+  async function pay() {
+    if (!user) return;
+    setBusy('pay');
+    try {
+      await ensurePurchases(user.id);
+      const result = await RevenueCatUI.presentPaywallIfNeeded({ requiredEntitlementIdentifier: MEMBER_ENTITLEMENT });
+      if (result === PAYWALL_RESULT.PURCHASED || result === PAYWALL_RESULT.RESTORED || result === PAYWALL_RESULT.NOT_PRESENTED) {
+        await unlock();
+      } else if (result === PAYWALL_RESULT.ERROR) {
+        Alert.alert('Payment didn’t finish', 'Try again in a moment. If you already paid, tap Restore purchases.');
+      }
+    } catch (error) {
+      console.warn('Paywall failed', error);
+      Alert.alert('Payment isn’t available right now', 'Try again in a moment.');
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function restore() {
+    if (!user) return;
+    setBusy('restore');
+    try {
+      const found = await restoreMembership(user.id);
+      if (found) await unlock();
+      else Alert.alert('No membership found', 'This Apple account has no HABITSETTERS membership to restore.');
+    } catch (error) {
+      console.warn('Restore failed', error);
+      Alert.alert('Couldn’t restore', 'Try again in a moment.');
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  return (
+    <SafeAreaView style={styles.fill}>
+      <View style={styles.page}>
+        <TopBar onBack={onBack} right={<Logo />} />
+        <View style={styles.title}>
+          <Heading>{isMember ? 'you’re in.' : 'join the stack.'}</Heading>
+        </View>
+
+        <PlanCard />
+
+        <View style={styles.note}>
+          {isMember ? (
+            <>
+              <Text style={Type.title}>Your membership is active</Text>
+              <Text style={[Type.body, { marginTop: 4 }]}>It can take a minute for everything to unlock. You can manage or cancel it in your Apple account settings.</Text>
+            </>
+          ) : (
+            <>
+              <Text style={Type.title}>You pay through Apple</Text>
+              <Text style={[Type.body, { marginTop: 4 }]}>We never see your card. You can manage or cancel your membership in your Apple account settings.</Text>
+            </>
+          )}
+        </View>
+
+        <View style={styles.footer}>
+          {isMember ? (
+            <Button label="Done" onPress={() => void unlock().finally(onBack)} />
+          ) : (
+            <Button label="Continue" loading={busy === 'pay'} disabled={loading || busy !== null || !user} onPress={() => void pay()} />
+          )}
+          <Button label="Restore purchases" variant="text" loading={busy === 'restore'} disabled={busy !== null || !user} onPress={() => void restore()} />
         </View>
       </View>
     </SafeAreaView>

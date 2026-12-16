@@ -49,3 +49,14 @@ Not built yet: reflect days and monthly check-in, content page, announcements, d
 ## Design
 
 All screens follow the Option D mockup. See [DESIGN.md](DESIGN.md).
+
+## Payments (off by default)
+
+Membership is an Apple in-app subscription run through RevenueCat, set up in `src/lib/purchases.ts` and shown from the Join screen. It stays off, and the app shows "coming soon", until both of these are in `.env.local` (or the EAS build's environment):
+
+```bash
+EXPO_PUBLIC_REVENUECAT_IOS_KEY=appl_...   # RevenueCat public App Store key, never the secret key
+EXPO_PUBLIC_PAYMENTS_ENABLED=1
+```
+
+RevenueCat has native code, so test it in a development build (`npx eas-cli@latest build --profile development --platform ios`), not Expo Go. The member's Supabase user id is their RevenueCat app user id, and the paywall unlocks the `member` entitlement. Access to members-only data still comes from `public.memberships`, which only the server writes, so a RevenueCat webhook to the server is needed before paid members get in on their own.
