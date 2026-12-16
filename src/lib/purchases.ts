@@ -10,9 +10,9 @@ import { useCallback, useEffect, useState } from 'react';
 import { Platform } from 'react-native';
 import Purchases, { type CustomerInfo, type PurchasesPackage } from 'react-native-purchases';
 
-import { hasMemberEntitlement, paymentsSwitchedOn, pickMemberPackage } from './membership-entitlement';
+import { hasMemberEntitlement, memberPackages, paymentsSwitchedOn } from './membership-entitlement';
 
-export { MEMBER_ENTITLEMENT, hasMemberEntitlement, periodWords, purchaseFailure } from './membership-entitlement';
+export { MEMBER_ENTITLEMENT, hasMemberEntitlement, periodWords, planName, purchaseFailure } from './membership-entitlement';
 export type { PurchasesPackage } from 'react-native-purchases';
 
 // RevenueCat's public iOS SDK key (starts with appl_). Safe to ship in the app; never put the secret key here.
@@ -39,11 +39,11 @@ export async function ensurePurchases(userId: string): Promise<void> {
   configuredFor = userId;
 }
 
-/** The membership package from RevenueCat's current offering, with the price in the member's own currency. */
-export async function loadMemberPackage(userId: string): Promise<PurchasesPackage | null> {
+/** The membership plans in RevenueCat's current offering (yearly first), priced in the member's own currency. */
+export async function loadMemberPackages(userId: string): Promise<PurchasesPackage[]> {
   await ensurePurchases(userId);
   const offerings = await Purchases.getOfferings();
-  return pickMemberPackage(offerings.current);
+  return memberPackages(offerings.current);
 }
 
 /** Buys the membership through Apple. Throws RevenueCat's error when it doesn't finish, cancelled included. */

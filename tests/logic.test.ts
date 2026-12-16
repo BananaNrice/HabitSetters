@@ -7,7 +7,7 @@ import { sampleStack } from '../src/lib/sample-stack';
 import { nextTime, planReminders, reminderTimes } from '../src/lib/reminders';
 import { countStackedDays, isReflectDay } from '../src/lib/stack';
 import { checkDob, checkPassword, dobToIso, formatDob } from '../src/lib/validation';
-import { hasMemberEntitlement, paymentsSwitchedOn, periodWords, pickMemberPackage, purchaseFailure } from '../src/lib/membership-entitlement';
+import { hasMemberEntitlement, memberPackages, paymentsSwitchedOn, periodWords, pickMemberPackage, planName, purchaseFailure } from '../src/lib/membership-entitlement';
 
 const now = new Date(2026, 11, 3);
 
@@ -277,13 +277,23 @@ test('member entitlement is read from active entitlements only', () => {
   assert.equal(hasMemberEntitlement(null), false);
 });
 
-test('the membership sells the annual package, or the first one when no annual one is set up', () => {
-  const annual = { packageType: 'ANNUAL', id: 'a' };
-  const monthly = { packageType: 'MONTHLY', id: 'm' };
-  assert.equal(pickMemberPackage({ annual, availablePackages: [monthly, annual] }), annual);
-  assert.equal(pickMemberPackage({ annual: null, availablePackages: [monthly] }), monthly);
-  assert.equal(pickMemberPackage({ annual: null, availablePackages: [] }), null);
-  assert.equal(pickMemberPackage(null), null);
+test('the membership sells yearly first, then monthly, then any other package, each once', () => {
+  const annual = { identifier: '$rc_annual', packageType: 'ANNUAL' };
+  const monthly = { identifier: '$rc_monthly', packageType: 'MONTHLY' };
+  const weekly = { identifier: '$rc_weekly', packageType: 'WEEKLY' };
+  assert.deepEqual(memberPackages({ annual, monthly, availablePackages: [weekly, monthly, annual] }), [annual, monthly, weekly]);
+  assert.deepEqual(memberPackages({ annual: null, monthly, availablePackages: [monthly] }), [monthly]);
+  assert.deepEqual(memberPackages({ annual: null, monthly: null, availablePackages: [] }), []);
+  assert.deepEqual(memberPackages(null), []);
+  assert.equal(pickMemberPackage({ annual, monthly, availablePackages: [monthly, annual] }), annual);
+  assert.equal(pickMemberPackage({ annual: null, monthly: null, availablePackages: [] }), null);
+});
+
+test('plans are named by their period', () => {
+  assert.equal(planName('P1Y', 'HabitSetters Yearly'), 'Yearly');
+  assert.equal(planName('P1M', 'HabitSetters Monthly'), 'Monthly');
+  assert.equal(planName('P6M', 'Half year'), 'Half year');
+  assert.equal(planName(null, 'Lifetime'), 'Lifetime');
 });
 
 test('store periods read as words', () => {
