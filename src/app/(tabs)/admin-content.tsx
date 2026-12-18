@@ -8,6 +8,7 @@ import { Icon } from '@/components/icons';
 import { PressableScale } from '@/components/pressable-scale';
 import { Rise } from '@/components/rise';
 import { Body, Button, Screen, Section, Title } from '@/components/ui';
+import { SkeletonGroup, SkeletonRow } from '@/components/skeleton';
 import { Colors, Type } from '@/constants/theme';
 import { loadAnnouncements, postAnnouncement, type Announcement } from '@/lib/chat';
 import { checkVideoUrl, deletePost, loadPosts, pickPdf, pickVideo, savePost, type PickedFile, type PickedVideo, type Post } from '@/lib/posts';
@@ -240,7 +241,11 @@ export default function AdminContent() {
 
       <Rise index={2} style={{ marginTop: 28 }}>
         <Section>Published</Section>
-        {posts && posts.length === 0 ? <Body style={{ marginTop: 8 }}>Nothing posted yet.</Body> : null}
+        {posts === null ? (
+          <SkeletonGroup label="Loading posts">
+            {[0, 1, 2].map((i) => <SkeletonRow key={i} circle={40} />)}
+          </SkeletonGroup>
+        ) : posts.length === 0 ? <Body style={{ marginTop: 8 }}>Nothing posted yet.</Body> : null}
         {(posts ?? []).map((p, i) => (
           <View key={p.id} style={[styles.item, i > 0 && styles.divider]}>
             <View style={styles.flex}>

@@ -490,3 +490,13 @@ test('profile photos: only into your own folder, seen by the community, hidden f
 
   await db.exec(`delete from auth.users where id in ('${Q1}', '${Q2}', '${OUT}')`);
 });
+
+test('signed-out visitors cannot call the access helpers', async () => {
+  await db.exec('set role anon;');
+  try {
+    await assert.rejects(db.query('select public.has_access()'));
+    await assert.rejects(db.query('select public.is_coach()'));
+  } finally {
+    await db.exec('reset role;');
+  }
+});

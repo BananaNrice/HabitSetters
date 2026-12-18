@@ -4,6 +4,7 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { PressableScale } from '@/components/pressable-scale';
 import { Detail, Heading, Logo, Screen, TopBar } from '@/components/ui';
+import { SkeletonGroup, SkeletonRow } from '@/components/skeleton';
 import { Colors, Fonts, Type } from '@/constants/theme';
 import { loadBlocked, unblockMember, type BlockedMember } from '@/lib/blocks';
 import { supabase } from '@/lib/supabase';
@@ -46,6 +47,11 @@ export default function Blocked() {
         <Text style={[Type.body, { marginTop: 8 }]}>You do not see their posts. They are not told that you blocked them.</Text>
       </View>
       {!!error && <Detail style={styles.error}>{error}</Detail>}
+      {people === null && !error ? (
+        <SkeletonGroup label="Loading blocked members" style={styles.list}>
+          {[0, 1].map((i) => <SkeletonRow key={i} circle={40} />)}
+        </SkeletonGroup>
+      ) : null}
       {people && people.length === 0 ? <Text style={[Type.body, styles.empty]}>You have not blocked anyone.</Text> : null}
       <View style={styles.list}>
         {(people ?? []).map((p) => (

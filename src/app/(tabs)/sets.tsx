@@ -5,6 +5,7 @@ import { Alert, StyleSheet, Text, View } from 'react-native';
 import { Icon, type IconName } from '@/components/icons';
 import { PressableScale } from '@/components/pressable-scale';
 import { Rise } from '@/components/rise';
+import { SkeletonGroup, SkeletonRow } from '@/components/skeleton';
 import { Heading, Logo, Screen } from '@/components/ui';
 import { Colors, Fonts, Type } from '@/constants/theme';
 import { loadPosts, openLink, openPdf, openVideo, type Post } from '@/lib/posts';
@@ -83,8 +84,12 @@ export default function Sets() {
 
         <Rise index={2} style={styles.resources}>
           <Text accessibilityRole="header" style={[Type.small, styles.resourcesTitle]}>Resources</Text>
-          {resources.length === 0 ? (
-            <Text style={[Type.detail, styles.row]}>{posts ? 'Nothing here yet. Your coach will add videos and worksheets.' : 'Loading…'}</Text>
+          {resources.length === 0 && !posts ? (
+            <SkeletonGroup label="Loading resources">
+              {[0, 1, 2].map((i) => <SkeletonRow key={i} circle={40} />)}
+            </SkeletonGroup>
+          ) : resources.length === 0 ? (
+            <Text style={[Type.detail, styles.row]}>Nothing here yet. Your coach will add videos and worksheets.</Text>
           ) : null}
           {resources.map((r, i) => (
             <PressableScale key={r.key} accessibilityRole="button" accessibilityLabel={`${r.title}, ${r.kind}`} onPress={r.open} style={[styles.row, i > 0 && styles.divider]}>

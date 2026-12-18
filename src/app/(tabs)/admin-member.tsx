@@ -3,8 +3,10 @@ import { useCallback, useState } from 'react';
 import { Alert, StyleSheet, Text, View } from 'react-native';
 
 import { Button, IconButton, Body, Card, Heading, Screen, Section } from '@/components/ui';
+import { PersonAvatar } from '@/components/person-avatar';
+import { Skeleton, SkeletonGroup } from '@/components/skeleton';
 import { Colors, Fonts, Type } from '@/constants/theme';
-import { SUPPORT_STYLES, initials } from '@/lib/member-data';
+import { SUPPORT_STYLES } from '@/lib/member-data';
 import { removeMember, REMOVE_WARNING } from '@/lib/moderation';
 import { loadAdminMember } from '@/lib/remote';
 import { useStacks } from '@/lib/stack-data';
@@ -81,9 +83,7 @@ export default function AdminMember() {
       ) : person && stats ? (
         <>
           <View style={styles.who}>
-            <View style={styles.avatar}>
-              <Text style={styles.initials}>{initials(person.display_name)}</Text>
-            </View>
+            <PersonAvatar peer={String(id)} name={person.display_name} size={64} color={Colors.butter} />
             <View style={styles.flex}>
               <Heading>{person.display_name}.</Heading>
               {sub ? <Text style={Type.detail}>{sub}</Text> : null}
@@ -134,7 +134,21 @@ export default function AdminMember() {
 
           <Button label="Remove from the community" variant="text" danger onPress={remove} style={styles.remove} />
         </>
-      ) : null}
+      ) : (
+        <SkeletonGroup label="Loading member">
+          <View style={styles.who}>
+            <Skeleton width={64} height={64} radius={32} />
+            <View style={styles.flex}>
+              <Skeleton width="60%" height={28} />
+              <Skeleton width="40%" height={12} style={{ marginTop: 8 }} />
+            </View>
+          </View>
+          <Skeleton height={72} radius={20} style={{ marginTop: 16 }} />
+          <View style={styles.tiles}>
+            {[0, 1, 2].map((i) => <Skeleton key={i} height={64} radius={18} style={{ flex: 1 }} />)}
+          </View>
+        </SkeletonGroup>
+      )}
     </Screen>
   );
 }
@@ -154,8 +168,6 @@ const styles = StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   badge: { ...Type.small, backgroundColor: Colors.gold, color: Colors.ink, paddingVertical: 10, paddingHorizontal: 18, borderRadius: 22, overflow: 'hidden' },
   who: { marginTop: 18, flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 8 },
-  avatar: { width: 64, height: 64, borderRadius: 32, backgroundColor: Colors.butter, alignItems: 'center', justifyContent: 'center' },
-  initials: { fontFamily: Fonts.section, fontSize: 20, color: Colors.ink },
   why: { marginTop: 16, paddingVertical: 14, paddingHorizontal: 16, borderRadius: 20, backgroundColor: Colors.butter },
   tiles: { marginTop: 12, flexDirection: 'row', gap: 8 },
   tile: { flex: 1, borderRadius: 18, paddingVertical: 10, paddingHorizontal: 12 },
