@@ -46,6 +46,25 @@ Check-ins, journal entries and onboarding answers are saved **on the phone only*
 
 Not built yet: reflect days and monthly check-in, content page, announcements, direct chat, payment, reminders, profile editing, full privacy screen, data download, Terms and Privacy pages, error and offline states, report and block.
 
+## Build for TestFlight
+
+`eas.json` has a `production` profile. EAS builds in the cloud and does not read `.env.local` (it is git-ignored), so the build's settings live in EAS's `production` environment:
+
+```bash
+npx eas-cli@latest env:set --environment production --visibility plaintext --name EXPO_PUBLIC_SUPABASE_URL --value https://<project-ref>.supabase.co
+npx eas-cli@latest env:set --environment production --visibility plaintext --name EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY --value <publishable key>
+npx eas-cli@latest env:set --environment production --visibility plaintext --name EXPO_PUBLIC_PAYMENTS_ENABLED --value 0
+```
+
+Turn payments on later with `EXPO_PUBLIC_PAYMENTS_ENABLED=1` and `EXPO_PUBLIC_REVENUECAT_IOS_KEY=appl_...` (never the `test_` key, which crashes release builds).
+
+```bash
+npx eas-cli@latest build -p ios --profile production   # first time: the Apple Account Holder signs in when asked
+npx eas-cli@latest submit -p ios --latest              # uploads to App Store Connect / TestFlight
+```
+
+The build number goes up by itself on each build (`appVersionSource: remote`). Bump `version` in `app.json` for each App Store release.
+
 ## Design
 
 All screens follow the Option D mockup. See [DESIGN.md](DESIGN.md).
