@@ -6,7 +6,7 @@ import { SUPPORT_EMAIL } from './support';
 export type LegalDoc = 'guidelines' | 'terms' | 'privacy';
 export type LegalSection = { heading: string; paragraphs: string[] };
 
-export const UPDATED = 'December 15, 2026';
+export const UPDATED = 'December 18, 2026';
 
 export const TITLES: Record<LegalDoc, string> = {
   guidelines: 'Community guidelines.',
@@ -128,7 +128,7 @@ const privacy: LegalSection[] = [
   {
     heading: 'Who can see what',
     paragraphs: [
-      'Only you can see your private reflections, unless you turn on “Coach Cher can read my private journal” in Privacy. Reflections you choose to share on the Feed are visible to other members. Your name appears on your posts. Coach Cher and any coach she appoints can see your profile, progress, check-ins and messages so they can support you and moderate the community. Your birthday is shared only if you turn on the birthday greeting.',
+      'Only you can see your private reflections, unless you turn on “Coach Cher can read my private journal” in Privacy. Reflections you choose to share on the Feed are visible to other members. Your name appears on your posts. Coach Cher and any coach she appoints can see your profile, progress, check-ins and your messages with them so they can support you and moderate the community. Private messages between you and another member are visible only to the two of you. Your birthday is shared only if you turn on the birthday greeting.',
     ],
   },
   {

@@ -381,6 +381,8 @@ test('members can message each other privately, never someone blocked, and the c
   });
   await as(COACH, async () => {
     await assert.rejects(db.query('select public.send_member_message($1, $2)', [M1, 'x']));
+    // Chats between two members are private to them: the coach can't read them.
+    assert.equal(await count('select 1 from public.member_messages'), 0);
   });
 
   // Once M2 blocks M1, neither can message the other and they leave each other's lists.
