@@ -12,13 +12,13 @@ import {
   sendFeedPost, toggleReaction, type FeedPost, type Reactions,
 } from '@/lib/feed';
 import { useDraft } from '@/lib/drafts';
-import { initials } from '@/lib/member-data';
 import { removeMember, REMOVE_WARNING } from '@/lib/moderation';
 import { pickPhotos, usePhotoUrls, FEED_BUCKET, type PickedPhoto } from '@/lib/photos';
 import { openLink } from '@/lib/posts';
 import { supabase } from '@/lib/supabase';
 
 import { Icon } from './icons';
+import { PersonAvatar } from './person-avatar';
 import { PressableScale } from './pressable-scale';
 import { Heading } from './ui';
 
@@ -253,9 +253,7 @@ export function Feed({ coach }: { coach: boolean }) {
           return (
             <View key={p.id} style={[styles.post, mine && !p.authorIsCoach && { backgroundColor: Colors.butter }]}>
               <View style={styles.head}>
-                <View style={styles.avatar}>
-                  <Text style={styles.avatarText}>{initials(p.authorName)}</Text>
-                </View>
+                <PersonAvatar peer={p.authorId} name={p.authorName} isCoach={p.authorIsCoach} size={40} />
                 <View style={styles.fill}>
                   <View style={styles.whoRow}>
                     <Text numberOfLines={1} style={[styles.who, styles.whoName]}>{p.authorName}</Text>
@@ -382,8 +380,6 @@ const styles = StyleSheet.create({
   empty: { paddingTop: 32, paddingHorizontal: 4 },
   post: { borderRadius: 24, paddingVertical: 14, paddingHorizontal: 16, gap: 10, backgroundColor: Colors.mist, borderWidth: 1.5, borderColor: Colors.line },
   head: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  avatar: { width: 40, height: 40, borderRadius: 20, backgroundColor: Colors.pill, alignItems: 'center', justifyContent: 'center' },
-  avatarText: { fontFamily: Fonts.section, fontSize: 16, color: Colors.ink },
   whoRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   whoName: { flexShrink: 1 },
   coachTag: { overflow: 'hidden', backgroundColor: Colors.gold, color: Colors.ink, fontFamily: Fonts.strong, fontSize: 13, paddingVertical: 2, paddingHorizontal: 8, borderRadius: 8 },

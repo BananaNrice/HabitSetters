@@ -4,9 +4,10 @@ import { Alert, StyleSheet, Text, View } from 'react-native';
 
 import { AdminHeader, Dots, SegmentBox, StatTile } from '@/components/admin-ui';
 import { Icon } from '@/components/icons';
+import { PersonAvatar } from '@/components/person-avatar';
 import { PressableScale } from '@/components/pressable-scale';
 import { Rise } from '@/components/rise';
-import { Avatar, Body, Button, Card, Chip, Heading, Screen, Section } from '@/components/ui';
+import { Body, Button, Card, Chip, Heading, Screen, Section } from '@/components/ui';
 import { Colors, Type } from '@/constants/theme';
 import { useAuth } from '@/lib/auth';
 import { dayKey } from '@/lib/member-data';
@@ -99,7 +100,7 @@ export default function AdminToday() {
           return (
             <Rise index={i} key={m.id}>
               <View style={styles.member}>
-                <Avatar name={m.name} size={40} color={stacked ? Colors.butter : Colors.pill} />
+                <PersonAvatar peer={m.id} name={m.name} size={40} color={stacked ? Colors.butter : Colors.pill} />
                 <View style={styles.flex}>
                   <PressableScale accessibilityRole="link" accessibilityLabel={`Open ${m.name}`} onPress={() => router.push({ pathname: '/admin-member', params: { id: m.id } })} style={styles.nameLink}>
                     <Text numberOfLines={1} style={[Type.title, styles.nameText]}>{m.name}</Text>

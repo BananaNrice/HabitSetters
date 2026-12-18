@@ -457,3 +457,36 @@ test('one chat per pair: read state, Seen and the coach inbox', async () => {
   await db.exec(`delete from auth.users where id in ('${P1}', '${P2}', '${P3}')`);
   assert.equal(await count('select 1 from public.chat_reads'), 0);
 });
+
+test('profile photos: only into your own folder, seen by the community, hidden from someone you blocked', async () => {
+  const [Q1, Q2, OUT] = ['00000000-0000-0000-0000-00000000003a', '00000000-0000-0000-0000-00000000003b', '00000000-0000-0000-0000-00000000003c'];
+  for (const [id, name] of [[Q1, 'Photo One'], [Q2, 'Photo Two'], [OUT, 'No Membership']]) await signUp(id, name, '1990-07-07');
+  for (const id of [Q1, Q2]) await db.exec(`insert into public.memberships values ('${id}', current_date - 1, current_date + 365)`);
+  const own = `${Q1}/abc123.jpg`;
+
+  await as(Q1, async () => {
+    await db.query(`insert into storage.objects (bucket_id, name) values ('avatars', '${own}')`);
+    await assert.rejects(db.query(`insert into storage.objects (bucket_id, name) values ('avatars', '${Q2}/x.jpg')`));
+    await db.query(`update public.profiles set avatar_path = $1 where id = $2`, [own, Q1]);
+    // The path must be in your own folder.
+    await assert.rejects(db.query(`update public.profiles set avatar_path = $1 where id = $2`, [`${Q2}/x.jpg`, Q1]));
+  });
+  await as(Q2, async () => {
+    const rows = (await db.query<{ id: string; avatar_path: string }>('select id, avatar_path from public.avatars_for($1)', [[Q1]])).rows;
+    assert.deepEqual(rows.filter((r) => r.id === Q1).map((r) => r.avatar_path), [own]);
+    assert.equal(await count(`select 1 from storage.objects where bucket_id = 'avatars' and name = '${own}'`), 1);
+    await assert.rejects(db.query(`delete from storage.objects where bucket_id = 'avatars' and name = '${own}'`).then(async () => {
+      // RLS hides the row instead of failing, so check it is still there.
+      if ((await db.query(`select 1 from storage.objects where name = '${own}'`)).rows.length) throw new Error('kept');
+    }));
+    await db.query('select public.block_member($1)', [Q1]);
+    assert.equal((await db.query('select 1 from public.avatars_for($1)', [[Q1]])).rows.length, 0);
+  });
+  // Without a membership, no one's photos.
+  await as(OUT, async () => {
+    await assert.rejects(db.query('select * from public.avatars_for($1)', [[Q1]]));
+    assert.equal(await count(`select 1 from storage.objects where bucket_id = 'avatars' and name = '${own}'`), 0);
+  });
+
+  await db.exec(`delete from auth.users where id in ('${Q1}', '${Q2}', '${OUT}')`);
+});

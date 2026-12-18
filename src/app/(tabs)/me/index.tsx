@@ -2,10 +2,12 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
+import { PersonAvatar } from '@/components/person-avatar';
 import { PressableScale } from '@/components/pressable-scale';
 import { Rise } from '@/components/rise';
-import { Avatar, Body, Card, Heading, IconButton, Row, RowGroup, Screen, Section, SwitchCard } from '@/components/ui';
+import { Body, Card, Heading, IconButton, Row, RowGroup, Screen, Section, SwitchCard } from '@/components/ui';
 import { Colors, Type } from '@/constants/theme';
+import { useAuth } from '@/lib/auth';
 import { SUPPORT_STYLES } from '@/lib/member-data';
 import { totalStackedDays, type Side } from '@/lib/stack';
 import { useStacks } from '@/lib/stack-data';
@@ -14,6 +16,7 @@ import { useViewMode } from '@/lib/view-mode';
 import { useDisplayName } from '@/lib/use-display-name';
 
 export default function Me() {
+  const { user } = useAuth();
   const { data } = useMemberData();
   const name = useDisplayName();
   const { all, current, isCoach, reload } = useStacks();
@@ -52,7 +55,7 @@ export default function Me() {
         </View>
       </View>
       <View style={styles.person}>
-        <Avatar name={name} />
+        <PersonAvatar peer={user?.id ?? ''} name={name} size={84} color={Colors.gold} />
         <View style={styles.flex}>
           <Text style={Type.section}>{name}</Text>
           <Text style={styles.badge}>{total} total {total === 1 ? 'day' : 'days'} stacked</Text>
