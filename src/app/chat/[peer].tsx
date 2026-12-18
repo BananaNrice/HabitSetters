@@ -1,0 +1,269 @@
+// One conversation, opened from the chat list or a push. Works the same for both people:
+// newest messages at the bottom, runs of bubbles with the time under the last one, a day line,
+// "Seen" when the other person has read your last message, and live updates.
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Alert, FlatList, KeyboardAvoidingView, Platform, StyleSheet, Text, TextInput, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { Icon } from '@/components/icons';
+import { PersonAvatar } from '@/components/person-avatar';
+import { PressableScale } from '@/components/pressable-scale';
+import { Skeleton } from '@/components/skeleton';
+import { IconButton } from '@/components/ui';
+import { Colors, Fonts, Type } from '@/constants/theme';
+import { useAuth } from '@/lib/auth';
+import { deleteChatMessage, loadConversation, loadPeerReadAt, loadPeople, markChatRead, sendChatMessage } from '@/lib/chat';
+import {
+  clockTime, COACH_PEER, dayLine, isMine, layoutMessages, mergeMessages, seenMessageId, threadKey, usesCoachTable,
+  type ChatMessage, type Shown,
+} from '@/lib/chat-logic';
+import { useDraft } from '@/lib/drafts';
+import { useStacks } from '@/lib/stack-data';
+import { supabase } from '@/lib/supabase';
+import { useLive, type LiveTable } from '@/lib/use-live';
+
+export default function Conversation() {
+  const params = useLocalSearchParams<{ peer: string; name?: string }>();
+  const peer = String(params.peer ?? '');
+  const { user } = useAuth();
+  const { isCoach, loading: rolesLoading } = useStacks();
+  const me = user?.id ?? '';
+  const ready = Boolean(me && peer && !rolesLoading);
+  const thread = ready ? threadKey(me, peer, isCoach) : '';
+  const coachChat = !isCoach && peer === COACH_PEER;
+  // A push tap opens the chat without a name, so look it up.
+  const [lookedUp, setLookedUp] = useState('');
+  useEffect(() => {
+    if (params.name || coachChat || !ready || !supabase) return;
+    let live = true;
+    loadPeople(supabase, me, isCoach)
+      .then((people) => {
+        const found = people.find((p) => p.peer === peer);
+        if (live && found) setLookedUp(found.name);
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [params.name, coachChat, ready, me, peer, isCoach]);
+  const name = params.name || (coachChat ? 'Coach' : lookedUp || 'Chat');
+
+  const [server, setServer] = useState<ChatMessage[] | null>(null);
+  const [pending, setPending] = useState<ChatMessage[]>([]);
+  const [peerReadAt, setPeerReadAt] = useState<string | null>(null);
+  const [problem, setProblem] = useState('');
+  const [draft, setDraft] = useDraft(`chat:${me}:${peer}`);
+
+  const refresh = useCallback(async () => {
+    if (!supabase || !ready) return;
+    try {
+      const [messages, readAt] = await Promise.all([loadConversation(supabase, me, peer, isCoach), loadPeerReadAt(supabase, me, thread)]);
+      setServer(messages);
+      setPeerReadAt(readAt);
+      setProblem('');
+      markChatRead(supabase, thread).catch(() => undefined);
+    } catch {
+      setProblem('Could not load messages. Check your connection.');
+    }
+  }, [ready, me, peer, isCoach, thread]);
+
+  // Live: new or removed messages in this chat, and the other person reading it.
+  const coachTable = usesCoachTable(peer, isCoach);
+  const live: LiveTable[] = ready
+    ? [
+        coachTable
+          ? { table: 'direct_messages', filter: `member_id=eq.${isCoach ? peer : me}` }
+          : { table: 'member_messages', filter: `recipient_id=eq.${me}` },
+        { table: 'chat_reads', filter: `thread=eq.${thread}` },
+      ]
+    : [];
+  useLive(ready ? `chat:${thread}` : '', live, refresh);
+
+  useFocusEffect(
+    useCallback(() => {
+      refresh();
+      // A slow backup in case live updates are not getting through.
+      const timer = setInterval(refresh, 20000);
+      return () => clearInterval(timer);
+    }, [refresh]),
+  );
+
+  const messages = useMemo(() => mergeMessages(server ?? [], pending), [server, pending]);
+  const shown = useMemo(() => layoutMessages(messages, (m) => isMine(m, me, peer, isCoach)), [messages, me, peer, isCoach]);
+  const seenId = seenMessageId(shown, peerReadAt);
+
+  async function deliver(message: ChatMessage) {
+    if (!supabase) return;
+    setPending((all) => [message, ...all.filter((m) => m.id !== message.id)]);
+    try {
+      const saved = await sendChatMessage(supabase, me, peer, isCoach, message.body);
+      setPending((all) => all.filter((m) => m.id !== message.id));
+      setServer((all) => [saved, ...(all ?? []).filter((m) => m.id !== saved.id)]);
+      setProblem('');
+    } catch {
+      setPending((all) => all.map((m) => (m.id === message.id ? { ...m, status: 'failed' } : m)));
+    }
+  }
+
+  function send() {
+    const body = draft.trim();
+    if (!body || !ready) return;
+    setDraft('');
+    deliver({ id: `local-${Date.now()}`, senderId: me, body, createdAt: new Date().toISOString(), status: 'sending' });
+  }
+
+  function options(m: Shown) {
+    if (m.status === 'failed') {
+      Alert.alert('Message not sent', undefined, [
+        { text: 'Try again', onPress: () => deliver({ ...m, status: 'sending', createdAt: new Date().toISOString() }) },
+        { text: 'Delete', style: 'destructive', onPress: () => setPending((all) => all.filter((p) => p.id !== m.id)) },
+        { text: 'Cancel', style: 'cancel' },
+      ]);
+      return;
+    }
+    if (!m.mine || m.status || m.senderId !== me) return;
+    Alert.alert('Delete this message?', 'It disappears for both of you.', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Delete',
+        style: 'destructive',
+        onPress: async () => {
+          if (!supabase) return;
+          setServer((all) => (all ?? []).filter((x) => x.id !== m.id));
+          try {
+            await deleteChatMessage(supabase, peer, isCoach, m.id);
+          } catch {
+            setProblem('Could not delete that message.');
+            refresh();
+          }
+        },
+      },
+    ]);
+  }
+
+  return (
+    <SafeAreaView edges={['top', 'left', 'right', 'bottom']} style={styles.fill}>
+      <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <View style={styles.header}>
+          <IconButton icon="back" label="Back" onPress={() => (router.canGoBack() ? router.back() : router.replace('/community'))} />
+          <PersonAvatar peer={peer} name={name} isCoach={coachChat} size={40} />
+          <View style={styles.headerText}>
+            <View style={styles.nameRow}>
+              <Text numberOfLines={1} style={styles.name}>{name}</Text>
+              {coachChat ? <Text style={styles.coachTag}>Coach</Text> : null}
+            </View>
+            <Text style={Type.detail}>{coachChat ? 'Private chat with your coach' : 'Private chat'}</Text>
+          </View>
+        </View>
+
+        {problem ? <Text accessibilityRole="alert" style={styles.problem}>{problem}</Text> : null}
+
+        {server === null && !problem ? (
+          <MessagesSkeleton />
+        ) : (
+          <FlatList
+            inverted
+            data={shown}
+            keyExtractor={(m) => m.id}
+            contentContainerStyle={styles.list}
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="interactive"
+            showsVerticalScrollIndicator={false}
+            initialNumToRender={20}
+            windowSize={11}
+            ListEmptyComponent={
+              <View style={styles.empty}>
+                <Text style={Type.section}>No messages yet.</Text>
+                <Text style={[Type.body, styles.emptyText]}>{coachChat ? 'Ask your coach anything. Only the two of you can see this chat.' : `Say hello to ${name.split(' ')[0]}.`}</Text>
+              </View>
+            }
+            renderItem={({ item }) => <Bubble message={item} seen={item.id === seenId} onLongPress={() => options(item)} />}
+          />
+        )}
+
+        <View style={styles.composer}>
+          <TextInput
+            accessibilityLabel={`Message ${name}`}
+            placeholder="Message"
+            placeholderTextColor={Colors.line}
+            value={draft}
+            onChangeText={setDraft}
+            maxLength={2000}
+            multiline
+            style={styles.input}
+          />
+          <PressableScale
+            accessibilityRole="button"
+            accessibilityLabel="Send message"
+            disabled={!draft.trim() || !ready}
+            onPress={send}
+            style={[styles.send, (!draft.trim() || !ready) && { backgroundColor: Colors.disabled }]}>
+            <Icon name="send" size={22} color={Colors.white} />
+          </PressableScale>
+        </View>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
+  );
+}
+
+function Bubble({ message: m, seen, onLongPress }: { message: Shown; seen: boolean; onLongPress: () => void }) {
+  const status = m.status === 'sending' ? 'Sending…' : m.status === 'failed' ? 'Not sent. Tap to try again.' : seen ? 'Seen' : '';
+  return (
+    <View style={m.startOfRun ? styles.runStart : undefined}>
+      {m.newDay ? <Text style={styles.day}>{dayLine(m.createdAt)}</Text> : null}
+      <PressableScale
+        accessibilityRole="text"
+        accessibilityLabel={`${m.mine ? 'You' : 'They'} said ${m.body}, ${clockTime(m.createdAt)}${status ? `, ${status}` : ''}`}
+        accessibilityHint={m.mine ? 'Long press for options' : undefined}
+        onPress={m.status === 'failed' ? onLongPress : undefined}
+        onLongPress={onLongPress}
+        style={[styles.bubble, m.mine ? styles.mine : styles.theirs, m.endOfRun && (m.mine ? styles.mineTail : styles.theirsTail), m.status === 'sending' && styles.sending]}>
+        <Text style={styles.bubbleText} selectable>{m.body}</Text>
+      </PressableScale>
+      {m.endOfRun || status ? (
+        <Text style={[styles.meta, m.mine && styles.metaMine, m.status === 'failed' && { color: Colors.error }]}>
+          {status && m.status ? status : `${clockTime(m.createdAt)}${status ? ` · ${status}` : ''}`}
+        </Text>
+      ) : null}
+    </View>
+  );
+}
+
+function MessagesSkeleton() {
+  return (
+    <View style={styles.skeleton} accessibilityLabel="Loading messages">
+      {[160, 220, 120, 200, 90].map((w, i) => (
+        <Skeleton key={i} width={w} height={44} radius={20} style={{ alignSelf: i % 2 ? 'flex-end' : 'flex-start' }} />
+      ))}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  fill: { flex: 1, backgroundColor: Colors.white },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: Colors.hairline },
+  headerText: { flex: 1 },
+  nameRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  name: { fontFamily: Fonts.section, fontSize: 18, color: Colors.ink, flexShrink: 1 },
+  coachTag: { overflow: 'hidden', backgroundColor: Colors.gold, color: Colors.ink, fontFamily: Fonts.strong, fontSize: 13, paddingVertical: 2, paddingHorizontal: 8, borderRadius: 8 },
+  problem: { ...Type.detail, color: Colors.error, paddingHorizontal: 20, paddingTop: 8 },
+  list: { paddingHorizontal: 16, paddingVertical: 12, flexGrow: 1 },
+  runStart: { marginTop: 10 },
+  day: { alignSelf: 'center', fontFamily: Fonts.strong, fontSize: 12, letterSpacing: 0.7, textTransform: 'uppercase', color: Colors.muted, marginTop: 14, marginBottom: 8 },
+  bubble: { maxWidth: '80%', paddingVertical: 10, paddingHorizontal: 14, borderRadius: 20, marginTop: 3 },
+  theirs: { alignSelf: 'flex-start', backgroundColor: Colors.pill },
+  mine: { alignSelf: 'flex-end', backgroundColor: Colors.gold },
+  theirsTail: { borderBottomLeftRadius: 6 },
+  mineTail: { borderBottomRightRadius: 6 },
+  sending: { opacity: 0.6 },
+  bubbleText: { fontFamily: Fonts.body, fontSize: 16, lineHeight: 22, color: Colors.ink },
+  meta: { fontFamily: Fonts.medium, fontSize: 12, color: Colors.muted, marginTop: 4, marginHorizontal: 6 },
+  metaMine: { alignSelf: 'flex-end' },
+  empty: { flex: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 24, gap: 8, transform: [{ scaleY: -1 }] },
+  emptyText: { textAlign: 'center' },
+  skeleton: { flex: 1, justifyContent: 'flex-end', gap: 10, paddingHorizontal: 16, paddingBottom: 16 },
+  composer: { flexDirection: 'row', alignItems: 'flex-end', gap: 6, padding: 6, marginHorizontal: 12, marginTop: 6, marginBottom: 8, borderRadius: 28, backgroundColor: Colors.field, borderWidth: 1.5, borderColor: Colors.hairline },
+  input: { flex: 1, minHeight: 44, maxHeight: 120, paddingHorizontal: 12, paddingTop: 11, paddingBottom: 11, fontFamily: Fonts.body, fontSize: 16, color: Colors.ink },
+  send: { width: 44, height: 44, borderRadius: 22, backgroundColor: Colors.ink, alignItems: 'center', justifyContent: 'center' },
+});

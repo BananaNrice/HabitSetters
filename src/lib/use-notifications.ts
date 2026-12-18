@@ -41,14 +41,17 @@ export function useNotifications() {
   // A tap on an announcement or message opens the right page.
   useEffect(() => {
     if (Platform.OS === 'web') return;
-    const open = (kind: unknown, to: unknown) => {
+    const open = (kind: unknown, to: unknown, peer: unknown) => {
       if (kind === 'announcement') router.push('/community');
       if (kind === 'report') {
         setAdminView(true);
         router.push('/admin-messages');
       }
       if (kind === 'message') {
-        if (to === 'coach') {
+        // Newer messages name who wrote, so the tap opens that conversation straight away.
+        if (typeof peer === 'string' && (peer === 'coach' || /^[0-9a-f-]{36}$/i.test(peer))) {
+          router.push({ pathname: '/chat/[peer]', params: { peer } });
+        } else if (to === 'coach') {
           setAdminView(true);
           router.push('/admin-messages');
         } else router.push('/community');
@@ -56,7 +59,7 @@ export function useNotifications() {
     };
     const sub = Notifications.addNotificationResponseReceivedListener((response) => {
       const info = response.notification.request.content.data;
-      open(info?.kind, info?.to);
+      open(info?.kind, info?.to, info?.peer);
     });
     return () => sub.remove();
   }, [setAdminView]);
