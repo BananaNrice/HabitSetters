@@ -54,9 +54,14 @@ export function JoinScreen({ onBack }: { onBack: () => void }) {
   );
 }
 
-function PlanCard({ price = '$249', per = 'CAD per year' }: { price?: string; per?: string }) {
+// Shown only when the App Store prices haven't loaded. The real prices are the App Store Connect
+// subscription prices; keep these in step with them.
+const FALLBACK_YEARLY = '$249';
+const FALLBACK_MONTHLY = 'or $25 CAD per month';
+
+function PlanCard({ price = FALLBACK_YEARLY, per = 'CAD per year', also }: { price?: string; per?: string; also?: string }) {
   return (
-    <View accessible accessibilityLabel={`Founding member, November 2026 to December 2027, ${price} ${per}`} style={styles.plan}>
+    <View accessible accessibilityLabel={`Founding member, November 2026 to December 2027, ${price} ${per}${also ? `, ${also}` : ''}`} style={styles.plan}>
       <View style={styles.flex}>
         <Text style={styles.tag}>Founding member</Text>
         <Text style={[Type.detail, { marginTop: 4 }]}>Nov 2026 to Dec 2027</Text>
@@ -64,6 +69,7 @@ function PlanCard({ price = '$249', per = 'CAD per year' }: { price?: string; pe
       <View style={styles.price}>
         <Text style={styles.amount}>{price}</Text>
         <Text style={Type.label}>{per}</Text>
+        {also ? <Text style={Type.label}>{also}</Text> : null}
       </View>
     </View>
   );
@@ -148,7 +154,11 @@ function AppleJoinScreen({ onBack }: { onBack: () => void }) {
             ))}
           </View>
         ) : (
-          <PlanCard price={price ?? (packageState === 'loading' ? '…' : '$249')} per={price ? `per ${period}` : 'CAD per year'} />
+          <PlanCard
+            price={price ?? (packageState === 'loading' ? '…' : FALLBACK_YEARLY)}
+            per={price ? `per ${period}` : 'CAD per year'}
+            also={price ? undefined : FALLBACK_MONTHLY}
+          />
         )}
 
         <View style={styles.note}>
