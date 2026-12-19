@@ -54,7 +54,7 @@ export function JoinScreen({ onBack }: { onBack: () => void }) {
   );
 }
 
-function PlanCard({ price = '$120', per = 'CAD per year' }: { price?: string; per?: string }) {
+function PlanCard({ price = '$249', per = 'CAD per year' }: { price?: string; per?: string }) {
   return (
     <View accessible accessibilityLabel={`Founding member, November 2026 to December 2027, ${price} ${per}`} style={styles.plan}>
       <View style={styles.flex}>
@@ -148,7 +148,7 @@ function AppleJoinScreen({ onBack }: { onBack: () => void }) {
             ))}
           </View>
         ) : (
-          <PlanCard price={price ?? (packageState === 'loading' ? '…' : '$120')} per={price ? `per ${period}` : 'CAD per year'} />
+          <PlanCard price={price ?? (packageState === 'loading' ? '…' : '$249')} per={price ? `per ${period}` : 'CAD per year'} />
         )}
 
         <View style={styles.note}>
