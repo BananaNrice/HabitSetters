@@ -6,7 +6,15 @@ import { SUPPORT_EMAIL } from './support';
 export type LegalDoc = 'guidelines' | 'terms' | 'privacy';
 export type LegalSection = { heading: string; paragraphs: string[] };
 
-export const UPDATED = 'December 18, 2026';
+export const UPDATED = 'December 19, 2026';
+
+/** Shown before an account is deleted, in Privacy and on the membership notices. Matches the Terms. */
+export const DELETE_ACCOUNT_WARNING =
+  'This permanently deletes your profile, reflections, photos, progress and messages. Membership fees already paid are not refunded, except where Apple’s rules or the law require it.';
+/** Apple keeps charging until the subscription is cancelled, even after the account is gone. */
+export const APPLE_SUBSCRIPTION_NOTE = 'Deleting your account does not cancel your Apple subscription. Cancel it first so you are not charged again.';
+/** Apple's own page for managing App Store subscriptions. */
+export const APPLE_SUBSCRIPTIONS_URL = 'https://apps.apple.com/account/subscriptions';
 
 export const TITLES: Record<LegalDoc, string> = {
   guidelines: 'Community guidelines.',
@@ -37,13 +45,14 @@ const guidelines: LegalSection[] = [
     heading: 'If something is not okay',
     paragraphs: [
       'Tap the three dots on a post and choose Report. Coach Cher is told right away and will look at it. You will not be named as the reporter. You can also block a member from the same menu so you no longer see their posts.',
+      'In a private chat with another member, press and hold a message, or tap the three dots at the top of the chat, to report or block them. When you report, Coach Cher sees the messages you report so she can act on them. Once you block a member, neither of you can message the other.',
       'If you are in danger or thinking about harming yourself, please call your local emergency number or crisis line. Coach Cher cannot respond to emergencies through the app.',
     ],
   },
   {
     heading: 'What Coach Cher can do',
     paragraphs: [
-      'Coach Cher and any coach she appoints can remove a post that breaks these guidelines, our Terms or the law, and can remove a member from the community. We aim to act on a report within 24 hours. Posts that break the rules may be removed without notice.',
+      'Coach Cher and any coach she appoints can remove a post or a reported message that breaks these guidelines, our Terms or the law, and can remove a member from the community. We aim to act on a report within 24 hours. Posts that break the rules may be removed without notice.',
     ],
   },
   {
@@ -84,13 +93,13 @@ const terms: LegalSection[] = [
   {
     heading: 'Rules and removal',
     paragraphs: [
-      'You agree to follow the Community guidelines. There is no tolerance for abusive or objectionable content. We can remove content and remove a member who breaks the rules, with or without notice. You can report a post or block a member at any time.',
+      'You agree to follow the Community guidelines. There is no tolerance for abusive or objectionable content. We can remove content and remove a member who breaks the rules, with or without notice. You can report a post or a message, or block a member, at any time.',
     ],
   },
   {
     heading: 'Ending your account',
     paragraphs: [
-      'You can delete your account at any time in Profile, Settings, Privacy. This permanently deletes your profile, reflections, photos, progress and messages. Membership fees already paid are not refunded, except where Apple’s rules or the law require it.',
+      'You can delete your account at any time in Profile, Settings, Privacy. This permanently deletes your profile, reflections, photos, progress and messages. Membership fees already paid are not refunded, except where Apple’s rules or the law require it. Deleting your account does not cancel your Apple subscription, so cancel it in your Apple account settings first.',
     ],
   },
   {
@@ -128,13 +137,13 @@ const privacy: LegalSection[] = [
   {
     heading: 'Who can see what',
     paragraphs: [
-      'Only you can see your private reflections, unless you turn on “Coach Cher can read my private journal” in Privacy. Reflections you choose to share on the Feed are visible to other members. Your name appears on your posts. Coach Cher and any coach she appoints can see your profile, progress, check-ins and your messages with them so they can support you and moderate the community. Private messages between you and another member are visible only to the two of you. Your birthday is shared only if you turn on the birthday greeting.',
+      'Only you can see your private reflections, unless you turn on “Coach Cher can read my private journal” in Privacy. Reflections you choose to share on the Feed are visible to other members. Your name appears on your posts. Coach Cher and any coach she appoints can see your profile, progress, check-ins and your messages with them so they can support you and moderate the community. Private messages between you and another member are visible only to the two of you. If one of you reports messages in that chat, Coach Cher sees the messages that were reported, so she can act on them. Your birthday is shared only if you turn on the birthday greeting.',
     ],
   },
   {
     heading: 'Services we use',
     paragraphs: [
-      'We use Supabase to store your data securely, Apple for payments and notifications, and Expo’s notification service to deliver pushes. These providers handle data only to provide their service to us.',
+      'We use Supabase to store your data securely, Apple for payments and notifications, RevenueCat to confirm your App Store membership, and Expo’s notification service to deliver pushes. These providers handle data only to provide their service to us.',
     ],
   },
   {

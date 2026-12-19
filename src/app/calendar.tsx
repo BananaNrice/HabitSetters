@@ -87,7 +87,6 @@ export default function Calendar() {
       <Detail style={styles.missed}>Missed a day? It still counts as part of your month. Pick it back up today.</Detail>
       <View style={styles.next}>
         <Text style={Type.title}>{date > LAST_PRACTICE_DAY ? 'Reflect days are here' : `Reflect days start ${name.slice(0, 3)} ${LAST_PRACTICE_DAY + 1}`}</Text>
-        <Text style={[Type.detail, { color: Colors.ink }]}>Reflection questions are coming soon.</Text>
       </View>
     </Screen>
   );

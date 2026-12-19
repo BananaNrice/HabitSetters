@@ -1,10 +1,28 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Alert, Linking, Platform, StyleSheet, Text, View } from 'react-native';
 
 import { JoinScreen } from '@/components/payment';
 import { StatusScreen } from '@/components/status-screen';
 import { Colors, Fonts, Type } from '@/constants/theme';
+import { useAuth } from '@/lib/auth';
+import { APPLE_SUBSCRIPTION_NOTE, APPLE_SUBSCRIPTIONS_URL, DELETE_ACCOUNT_WARNING } from '@/lib/legal-text';
+
+/**
+ * Delete my account, for the notices that show instead of the app. Apple requires that anyone who
+ * made an account can delete it in the app, including someone who never got a membership.
+ */
+function useDeleteAccount() {
+  const { deleteAccount } = useAuth();
+  const remove = () =>
+    deleteAccount().catch((e: unknown) => Alert.alert('Couldn’t delete your account', e instanceof Error ? e.message : 'Try again in a moment.'));
+  return () =>
+    Alert.alert('Delete your account?', Platform.OS === 'ios' ? `${DELETE_ACCOUNT_WARNING}\n\n${APPLE_SUBSCRIPTION_NOTE}` : DELETE_ACCOUNT_WARNING, [
+      { text: 'Keep account', style: 'cancel' },
+      ...(Platform.OS === 'ios' ? [{ text: 'Manage subscription', onPress: () => void Linking.openURL(APPLE_SUBSCRIPTIONS_URL).catch(() => undefined) }] : []),
+      { text: 'Delete', style: 'destructive' as const, onPress: () => void remove() },
+    ]);
+}
 
 export function ErrorNotice({ onRetry }: { onRetry: () => void }) {
   return (
@@ -76,6 +94,8 @@ export function OfflineNotice({ saved, onRetry, onOpenToday }: { saved: { title:
 
 export function MembershipEndedNotice({ stacks, days }: { stacks: number; days: number }) {
   const [renewing, setRenewing] = useState(false);
+  const { signOut } = useAuth();
+  const askToDelete = useDeleteAccount();
   if (renewing) return <JoinScreen onBack={() => setRenewing(false)} />;
   return (
     <StatusScreen
@@ -87,7 +107,7 @@ export function MembershipEndedNotice({ stacks, days }: { stacks: number; days: 
         { width: 220, left: 0, color: Colors.mist },
       ]}
       title="Your membership has ended."
-      body="Thank you for a year of building habits. Your reflections and progress are safe. Renew to keep building with the community."
+      body="Thank you for building habits with us. Your reflections and progress are safe. Renew to keep building with the community."
       extra={
         stacks + days > 0 ? (
           <View style={[styles.saved, styles.stats]}>
@@ -96,13 +116,16 @@ export function MembershipEndedNotice({ stacks, days }: { stacks: number; days: 
           </View>
         ) : null
       }
-      primary={{ label: 'Renew for $120 CAD', onPress: () => setRenewing(true) }}
+      primary={{ label: 'Renew membership', onPress: () => setRenewing(true) }}
+      secondary={{ label: 'Log out', onPress: () => void signOut().catch(() => undefined) }}
+      tertiary={{ label: 'Delete my account', onPress: askToDelete }}
     />
   );
 }
 
 export function NoMembershipNotice({ onSignOut }: { onSignOut: () => void }) {
   const [joining, setJoining] = useState(false);
+  const askToDelete = useDeleteAccount();
   if (joining) return <JoinScreen onBack={() => setJoining(false)} />;
   return (
     <StatusScreen
@@ -117,6 +140,7 @@ export function NoMembershipNotice({ onSignOut }: { onSignOut: () => void }) {
       body="Your account is ready, but you don’t have a membership yet. Join to see your daily sets and be part of the community. If you were already a member, tell your coach which email you used."
       primary={{ label: 'See membership', onPress: () => setJoining(true) }}
       secondary={{ label: 'Log out', onPress: onSignOut }}
+      tertiary={{ label: 'Delete my account', onPress: askToDelete }}
     />
   );
 }

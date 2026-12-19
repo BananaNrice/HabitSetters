@@ -44,7 +44,7 @@ export default function Blocked() {
       <TopBar onBack={() => router.back()} right={<Logo size={40} />} />
       <View style={styles.title}>
         <Heading>Blocked members.</Heading>
-        <Text style={[Type.body, { marginTop: 8 }]}>You do not see their posts. They are not told that you blocked them.</Text>
+        <Text style={[Type.body, { marginTop: 8 }]}>You do not see their posts, and you can’t message each other. They are not told that you blocked them.</Text>
       </View>
       {!!error && <Detail style={styles.error}>{error}</Detail>}
       {people === null && !error ? (

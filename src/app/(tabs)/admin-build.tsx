@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Alert, StyleSheet, Text, View } from 'react-native';
 
-import { AddTask, AdminHeader, IconChip, SchedulePill, SelectField, TaskLine } from '@/components/admin-ui';
+import { AddTask, AdminHeader, SchedulePill, SelectField, TaskLine } from '@/components/admin-ui';
 import { Field } from '@/components/field';
 import { Rise } from '@/components/rise';
 import { Body, Button, Card, Detail, Footer, Screen, Section, Title } from '@/components/ui';
@@ -156,8 +156,6 @@ export default function AdminBuild() {
     );
   };
 
-  const soon = () => Alert.alert('Coming soon', 'This will be added soon.');
-
   return (
     <Screen>
       <AdminHeader name={name} />
@@ -176,14 +174,6 @@ export default function AdminBuild() {
         <Text style={Type.title}>Schedule</Text>
         <SchedulePill tone="ink" label={`${shortName} 1 to ${LAST_PRACTICE_DAY} · practise`} />
         <SchedulePill tone="butter" label={`${shortName} ${LAST_PRACTICE_DAY + 1} to ${lastDay} · reflect`} />
-      </View>
-      <View style={styles.block}>
-        <Text style={Type.title}>Content for members</Text>
-        <View style={styles.chips}>
-          <IconChip icon="play" label="Intro video" onPress={soon} />
-          <IconChip icon="document" label="Worksheet" onPress={soon} />
-          <IconChip icon="help" label="Reflection questions" onPress={soon} />
-        </View>
       </View>
       <Footer>
         {problem || missing ? <Detail style={styles.problem}>{problem || missing}</Detail> : null}
@@ -208,7 +198,6 @@ const styles = StyleSheet.create({
   sideHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },
   edit: { gap: 12, backgroundColor: Colors.white, borderRadius: 18, padding: 12 },
   block: { gap: 10, marginTop: 20, marginHorizontal: 8 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   buttons: { flexDirection: 'row', gap: 12 },
   problem: { color: Colors.error, textAlign: 'center' },
 });

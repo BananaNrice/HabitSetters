@@ -1,13 +1,15 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Linking, Platform, StyleSheet, Text, View } from 'react-native';
 
 import { Icon } from '@/components/icons';
 import { PressableScale } from '@/components/pressable-scale';
 import { Button, Detail, Heading, Label, Logo, Screen, TopBar } from '@/components/ui';
 import { Colors, Type } from '@/constants/theme';
 import { useAuth } from '@/lib/auth';
+import { APPLE_SUBSCRIPTION_NOTE, APPLE_SUBSCRIPTIONS_URL, DELETE_ACCOUNT_WARNING } from '@/lib/legal-text';
 import { useMemberData } from '@/lib/store';
+import { supportUrl } from '@/lib/support';
 
 const RED = '#B91C1C';
 
@@ -55,7 +57,7 @@ export default function Privacy() {
 
       <View style={[styles.box, { marginTop: 14 }]}>
         <Label style={styles.boxTitle}>Your data</Label>
-        <Link label="Download my data" note="Coming soon" />
+        <Link label="Ask for a copy of my data" onPress={() => void Linking.openURL(supportUrl('Copy of my HabitSetters data')).catch(() => undefined)} />
         <Link label="Privacy Policy" onPress={() => router.push({ pathname: '/me/legal', params: { doc: 'privacy' } })} />
         <Link label="Terms" onPress={() => router.push({ pathname: '/me/legal', params: { doc: 'terms' } })} last />
       </View>
@@ -66,8 +68,16 @@ export default function Privacy() {
         <View accessibilityViewIsModal style={styles.confirm}>
           <Text style={Type.section}>Delete your account?</Text>
           <Detail style={{ color: Colors.text }}>
-            This permanently deletes your profile, reflections, photos, progress and messages. Membership fees already paid are not refunded.
+            {DELETE_ACCOUNT_WARNING}
           </Detail>
+          {Platform.OS === 'ios' ? (
+            <Detail style={{ color: Colors.text }}>
+              {APPLE_SUBSCRIPTION_NOTE}{' '}
+              <Text accessibilityRole="link" style={Type.small} onPress={() => void Linking.openURL(APPLE_SUBSCRIPTIONS_URL).catch(() => undefined)}>
+                Manage subscription
+              </Text>
+            </Detail>
+          ) : null}
           <View style={styles.pair}>
             <Button label="Keep account" variant="outline" onPress={() => setConfirming(false)} style={styles.half} />
             <Button label="Delete" onPress={remove} style={[styles.half, { backgroundColor: RED }]} />
