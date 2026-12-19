@@ -11,6 +11,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Colors, Fonts, Type } from '@/constants/theme';
 import { useAuth } from '@/lib/auth';
 import { loadInbox, loadPeople, type Person } from '@/lib/chat';
+import { loadChatReports } from '@/lib/chat-reports';
 import { inboxTime, type InboxRow } from '@/lib/chat-logic';
 import { useStacks } from '@/lib/stack-data';
 import { supabase } from '@/lib/supabase';
@@ -48,6 +49,8 @@ export function Chat({ coach }: { coach: boolean }) {
   const [people, setPeople] = useState<Person[] | null>(null);
   const [search, setSearch] = useState('');
   const [problem, setProblem] = useState('');
+  // Coach only: how many reports from members' private chats are waiting.
+  const [chatReports, setChatReports] = useState(0);
 
   const refresh = useCallback(async () => {
     if (!supabase || !ready) return;
@@ -56,6 +59,11 @@ export function Chat({ coach }: { coach: boolean }) {
       setProblem('');
     } catch {
       setProblem('Could not load your chats. Check your connection.');
+    }
+    if (isCoach) {
+      loadChatReports(supabase)
+        .then((found) => setChatReports(found.length))
+        .catch(() => undefined);
     }
   }, [ready, me, isCoach]);
 
@@ -113,6 +121,14 @@ export function Chat({ coach }: { coach: boolean }) {
             </View>
           )}
           {coach ? <Heading style={styles.coachTitle}>Chat.</Heading> : null}
+
+          {isCoach && chatReports > 0 ? (
+            <PressableScale accessibilityRole="button" onPress={() => router.push('/chat-reports')} style={styles.reportBar}>
+              <Icon name="alert" size={18} />
+              <Text style={[styles.reportBarText, styles.fill]}>{`${chatReports} reported ${chatReports === 1 ? 'chat' : 'chats'} to look at`}</Text>
+              <Text style={styles.reportBarAction}>Open</Text>
+            </PressableScale>
+          ) : null}
 
           <View style={styles.segment} accessibilityRole="tablist">
             {(['feed', 'individual'] as const).map((id) => (
@@ -243,6 +259,9 @@ const styles = StyleSheet.create({
   segment: { flexDirection: 'row', gap: 4, padding: 4, borderRadius: 28, backgroundColor: Colors.pill, marginTop: 16, marginBottom: 14 },
   segmentItem: { flex: 1, flexDirection: 'row', gap: 6, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   segmentText: { fontFamily: Fonts.strong, fontSize: 16, color: Colors.ink },
+  reportBar: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48, paddingHorizontal: 16, borderRadius: 20, backgroundColor: Colors.butter, marginTop: 14 },
+  reportBarText: { fontFamily: Fonts.medium, fontSize: 14, color: Colors.ink },
+  reportBarAction: { fontFamily: Fonts.strong, fontSize: 14, color: Colors.ink },
   unreadDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: Colors.gold },
   newChat: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52, paddingHorizontal: 6, marginBottom: 4 },
   newIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: Colors.ink, alignItems: 'center', justifyContent: 'center' },
