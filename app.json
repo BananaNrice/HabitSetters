@@ -32,8 +32,8 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "HABITSETTERS uses your photos so you can add a picture to a reflection, or a video to a post.",
-          "cameraPermission": "HABITSETTERS uses your camera so you can take a picture for a reflection or a feed post."
+          "photosPermission": "HABITSETTERS uses your photos so you can choose a profile picture, add pictures to a reflection or a feed post, or add a video to a post.",
+          "cameraPermission": "HABITSETTERS uses your camera so you can take a profile picture, or a picture for a reflection or a feed post."
         }
       ]
     ],

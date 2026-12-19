@@ -1,6 +1,6 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Alert, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { AdminHeader, Dots, SegmentBox, StatTile } from '@/components/admin-ui';
 import { Icon } from '@/components/icons';
@@ -8,7 +8,7 @@ import { PersonAvatar } from '@/components/person-avatar';
 import { PressableScale } from '@/components/pressable-scale';
 import { Rise } from '@/components/rise';
 import { SkeletonGroup, SkeletonRow } from '@/components/skeleton';
-import { Body, Button, Card, Chip, Heading, Screen, Section } from '@/components/ui';
+import { Body, Card, Chip, Heading, Screen, Section } from '@/components/ui';
 import { Colors, Type } from '@/constants/theme';
 import { useAuth } from '@/lib/auth';
 import { dayKey } from '@/lib/member-data';
@@ -69,13 +69,12 @@ export default function AdminToday() {
         <StatTile value={summary.innerDone} label="Inner done" tone="mist" />
         <StatTile value={summary.outerDone} label="Outer done" tone="gold" />
       </View>
-      <PressableScale accessibilityRole="button" onPress={() => Alert.alert('Coming soon', 'Reading reflections will be added soon.')} style={styles.reflections}>
+      <View accessible style={styles.reflections}>
         <Icon name="document" />
         <Text style={[Type.title, styles.flex]}>
-          {reflections === 0 ? 'No new reflections today' : `${reflections} new ${reflections === 1 ? 'reflection' : 'reflections'} to read`}
+          {reflections === 0 ? 'No new reflections today' : `${reflections} new ${reflections === 1 ? 'reflection' : 'reflections'} today`}
         </Text>
-        <Icon name="forward" />
-      </PressableScale>
+      </View>
 
       <View style={styles.listHead}>
         <Section>Members</Section>
@@ -113,11 +112,7 @@ export default function AdminToday() {
                   <Text style={Type.label}>{m.daysStacked} {m.daysStacked === 1 ? 'day' : 'days'} completed</Text>
                 </View>
                 <Dots inner={m.inner} outer={m.outer} />
-                {stacked ? (
-                  <Text style={[Type.small, styles.stacked]}>Done</Text>
-                ) : (
-                  <Button label="Nudge" onPress={() => Alert.alert('Coming soon', 'Nudges will work once push notifications are built.')} style={styles.nudge} />
-                )}
+                {stacked ? <Text style={[Type.small, styles.stacked]}>Done</Text> : null}
               </View>
             </Rise>
           );
@@ -137,5 +132,4 @@ const styles = StyleSheet.create({
   nameLink: { alignSelf: 'flex-start', minHeight: 24 },
   nameText: { textDecorationLine: 'underline' },
   stacked: { minWidth: 72, textAlign: 'center' },
-  nudge: { height: 36, minWidth: 68, paddingHorizontal: 12 },
 });
