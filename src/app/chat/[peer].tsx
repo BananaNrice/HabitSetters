@@ -222,7 +222,7 @@ export default function Conversation() {
       <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={styles.header}>
           <IconButton icon="back" label="Back" onPress={() => (router.canGoBack() ? router.back() : router.replace('/community'))} />
-          <PersonAvatar peer={peer} name={name} isCoach={coachChat} size={40} />
+          <PersonAvatar peer={peer} name={name} isCoach={coachChat} size={40} ring />
           <View style={styles.headerText}>
             <View style={styles.nameRow}>
               <Text numberOfLines={1} style={styles.name}>{name}</Text>

@@ -2,7 +2,7 @@
 // reply to a message, react with an emoji, and report a post. Built from the chat look.
 import { Image } from 'expo-image';
 import { useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { Alert, FlatList, Modal, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -18,6 +18,7 @@ import { success, tap } from '@/lib/haptics';
 import { removeMember, REMOVE_WARNING } from '@/lib/moderation';
 import { pickPhotos, usePhotoUrls, FEED_BUCKET, type PickedPhoto } from '@/lib/photos';
 import { openLink } from '@/lib/posts';
+import { retryOnce } from '@/lib/retry';
 import { supabase } from '@/lib/supabase';
 import { useLive } from '@/lib/use-live';
 
@@ -49,21 +50,29 @@ export function Feed({ coach }: { coach: boolean }) {
   const [pulling, setPulling] = useState(false);
   const [viewing, setViewing] = useState<{ url: string; path: string; who: string } | null>(null);
 
+  // Once posts are showing, a failed background refresh keeps them and stays quiet; the next one tries again.
+  const loaded = useRef(false);
+
   const paths = (posts ?? []).flatMap((p) => p.photos);
   const urls = usePhotoUrls(paths, FEED_BUCKET);
 
   const refresh = useCallback(async () => {
-    if (!supabase) return;
+    const client = supabase;
+    if (!client) return;
     try {
-      const found = await loadFeed(supabase);
-      // Report counts are for the coach only; members can't see reports.
-      const [r, counts] = await Promise.all([loadReactions(supabase, found.map((p) => p.id)), coach ? loadReportCounts(supabase) : {}]);
+      const [found, r, counts] = await retryOnce(async () => {
+        const feed = await loadFeed(client);
+        // Report counts are for the coach only; members can't see reports.
+        const [reacts, reported] = await Promise.all([loadReactions(client, feed.map((p) => p.id)), coach ? loadReportCounts(client) : {}]);
+        return [feed, reacts, reported] as const;
+      });
       setPosts(found);
       setReactions(r);
       setReports(counts);
+      loaded.current = true;
       setProblem('');
     } catch {
-      setProblem('Could not load the feed. Check your connection.');
+      if (!loaded.current) setProblem('Could not load the feed. Check your connection.');
     }
   }, [coach]);
 
@@ -289,9 +298,9 @@ export function Feed({ coach }: { coach: boolean }) {
           const mineReactions = reactions[p.id] ?? {};
           const chips = EMOJIS.filter((e) => (mineReactions[e]?.length ?? 0) > 0);
           return (
-            <View style={[styles.post, mine && !p.authorIsCoach && { backgroundColor: Colors.butter }]}>
+            <View style={[styles.post, mine && !p.authorIsCoach && styles.postMine]}>
               <View style={styles.head}>
-                <PersonAvatar peer={p.authorId} name={p.authorName} isCoach={p.authorIsCoach} size={40} />
+                <PersonAvatar peer={p.authorId} name={p.authorName} isCoach={p.authorIsCoach} size={40} ring />
                 <View style={styles.fill}>
                   <View style={styles.whoRow}>
                     <Text numberOfLines={1} style={[styles.who, styles.whoName]}>{p.authorName}</Text>
@@ -456,13 +465,14 @@ function FeedSkeleton() {
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   skeletons: { gap: 12 },
-  skeletonPost: { borderRadius: 24, paddingVertical: 14, paddingHorizontal: 16, gap: 10, backgroundColor: Colors.mist },
+  skeletonPost: { borderRadius: 24, paddingVertical: 14, paddingHorizontal: 16, gap: 10, backgroundColor: Colors.white, borderWidth: 1, borderColor: Colors.hairline },
   skeletonLines: { flex: 1, gap: 8 },
   viewer: { flex: 1, backgroundColor: 'rgba(0,0,0,0.94)' },
   viewerClose: { alignSelf: 'flex-end', width: 48, height: 48, borderRadius: 24, margin: 12, backgroundColor: 'rgba(255,255,255,0.18)', alignItems: 'center', justifyContent: 'center' },
-  list: { paddingVertical: 12, paddingHorizontal: 4, gap: 12, flexGrow: 1 },
-  empty: { paddingTop: 32, paddingHorizontal: 4 },
-  post: { borderRadius: 24, paddingVertical: 14, paddingHorizontal: 16, gap: 10, backgroundColor: Colors.mist, borderWidth: 1.5, borderColor: Colors.line },
+  list: { paddingTop: 4, paddingBottom: 12, gap: 14, flexGrow: 1 },
+  empty: { paddingTop: 32 },
+  post: { borderRadius: 24, paddingVertical: 14, paddingHorizontal: 16, gap: 10, backgroundColor: Colors.white, borderWidth: 1, borderColor: Colors.hairline },
+  postMine: { backgroundColor: Colors.butterTint },
   head: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   whoRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   whoName: { flexShrink: 1 },
@@ -470,7 +480,7 @@ const styles = StyleSheet.create({
   who: { fontFamily: Fonts.strong, fontSize: 16, color: Colors.ink },
   flag: { overflow: 'hidden', backgroundColor: Colors.ink, color: Colors.white, fontFamily: Fonts.strong, fontSize: 12, paddingVertical: 4, paddingHorizontal: 10, borderRadius: 999 },
   source: { alignSelf: 'flex-start', overflow: 'hidden', backgroundColor: Colors.gold, color: Colors.ink, fontFamily: Fonts.strong, fontSize: 12, letterSpacing: 0.5, paddingVertical: 4, paddingHorizontal: 10, borderRadius: 999 },
-  quote: { borderLeftWidth: 4, borderLeftColor: Colors.gold, paddingLeft: 10, paddingVertical: 2, backgroundColor: Colors.white, borderRadius: 8 },
+  quote: { borderLeftWidth: 4, borderLeftColor: Colors.gold, paddingLeft: 10, paddingVertical: 6, paddingRight: 10, backgroundColor: Colors.mist, borderRadius: 10 },
   quoteWho: { fontFamily: Fonts.strong, fontSize: 13, color: Colors.ink },
   body: { fontFamily: Fonts.body, fontSize: 16, lineHeight: 24, color: Colors.ink },
   photos: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
@@ -485,7 +495,7 @@ const styles = StyleSheet.create({
   chip: { minHeight: 44, minWidth: 44, paddingHorizontal: 14, borderRadius: 22, backgroundColor: Colors.white, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: Colors.hairline },
   chipOn: { backgroundColor: Colors.gold, borderColor: Colors.ink },
   chipText: { fontFamily: Fonts.strong, fontSize: 14, color: Colors.ink },
-  picker: { flexDirection: 'row', gap: 4, padding: 6, borderRadius: 28, backgroundColor: Colors.white, alignSelf: 'flex-start' },
+  picker: { flexDirection: 'row', gap: 4, padding: 6, borderRadius: 28, backgroundColor: Colors.pill, alignSelf: 'flex-start' },
   pickEmoji: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
   emoji: { fontSize: 26 },
   reportBar: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48, paddingHorizontal: 16, borderRadius: 20, backgroundColor: Colors.butter, marginBottom: 4 },
@@ -498,8 +508,9 @@ const styles = StyleSheet.create({
   thumbWrap: { width: 72, height: 72 },
   thumb: { width: 72, height: 72, borderRadius: 14 },
   thumbX: { position: 'absolute', top: -6, right: -6, width: 28, height: 28, borderRadius: 14, backgroundColor: Colors.ink, alignItems: 'center', justifyContent: 'center' },
-  composer: { flexDirection: 'row', alignItems: 'flex-end', gap: 6, padding: 6, marginTop: 8, marginBottom: 8, borderRadius: 32, backgroundColor: Colors.white, borderWidth: 1.5, borderColor: Colors.line },
-  add: { width: 48, height: 48, borderRadius: 24 },
-  input: { flex: 1, minHeight: 48, maxHeight: 120, borderRadius: 24, paddingHorizontal: 14, paddingTop: 13, paddingBottom: 13, fontFamily: Fonts.body, fontSize: 16, color: Colors.ink },
-  send: { width: 48, height: 48, borderRadius: 24, backgroundColor: Colors.ink, alignItems: 'center', justifyContent: 'center' },
+  // Same composer as a one-to-one chat (src/app/chat/[peer].tsx).
+  composer: { flexDirection: 'row', alignItems: 'flex-end', gap: 6, padding: 6, marginTop: 8, marginBottom: 8, borderRadius: 28, backgroundColor: Colors.field, borderWidth: 1.5, borderColor: Colors.hairline },
+  add: { backgroundColor: Colors.white, borderWidth: 1.5, borderColor: Colors.hairline },
+  input: { flex: 1, minHeight: 44, maxHeight: 120, paddingHorizontal: 12, paddingTop: 11, paddingBottom: 11, fontFamily: Fonts.body, fontSize: 16, color: Colors.ink },
+  send: { width: 44, height: 44, borderRadius: 22, backgroundColor: Colors.ink, alignItems: 'center', justifyContent: 'center' },
 });
