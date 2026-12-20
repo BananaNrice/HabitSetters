@@ -283,7 +283,7 @@ const styles = StyleSheet.create({
   problem: { color: Colors.error, paddingVertical: 6 },
   search: { minHeight: 48, borderRadius: 16, paddingHorizontal: 16, marginBottom: 6, backgroundColor: Colors.field, borderWidth: 1.5, borderColor: Colors.hairline, fontFamily: Fonts.body, fontSize: 16, color: Colors.ink },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 76, paddingVertical: 12 },
-  rowLine: { height: 1, backgroundColor: Colors.faint, marginLeft: 64 },
+  rowLine: { height: 1, backgroundColor: Colors.hairline, marginLeft: 64 },
   rowName: { flexShrink: 1 },
   rowText: { flex: 1, gap: 2 },
   rowTop: { flexDirection: 'row', alignItems: 'center', gap: 8 },
