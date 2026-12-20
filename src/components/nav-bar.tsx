@@ -7,8 +7,9 @@ import { StyleSheet, Text, View } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withSequence, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Duration, Ease } from '@/constants/motion';
+import { Duration, Ease, popIn } from '@/constants/motion';
 import { Colors, Fonts } from '@/constants/theme';
+import { useUnreadChats } from '@/lib/use-unread-chats';
 import { useViewMode } from '@/lib/view-mode';
 
 import { Icon, type IconName } from './icons';
@@ -27,6 +28,9 @@ const TABS: Record<string, { label: string; icon: IconName }> = {
   me: { label: 'Me', icon: 'me' },
 };
 
+// The tabs that hold chats: they get a dot while a chat has an unread message.
+const CHAT_TABS = ['community', 'admin-messages'];
+
 // Which tabs each view shows. Admins switch back to the member view from the header link.
 const MEMBER_TABS = ['index', 'sets', 'community', 'me'];
 const ADMIN_TABS = ['admin-today', 'admin-build', 'admin-content', 'admin-messages'];
@@ -44,6 +48,7 @@ export function NavBar({ state, emitter, navigateToTab }: Props) {
   const [labels, setLabels] = useState<Record<string, number>>({});
 
   const { adminView } = useViewMode();
+  const unreadChats = useUnreadChats();
   const shown = adminView ? ADMIN_TABS : MEMBER_TABS;
   const routes = state.routes.filter((route) => shown.includes(route.name));
   const open = state.routes[state.index];
@@ -90,6 +95,8 @@ export function NavBar({ state, emitter, navigateToTab }: Props) {
               width={widths[i]}
               labelWidth={labels[route.name]}
               active={i === active}
+              // No dot on the tab you are already on: the chat list shows which chats are unread.
+              dot={unreadChats && i !== active && CHAT_TABS.includes(route.name)}
               onPress={() => {
                 const event = emitter.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
                 if (i !== active && !event.defaultPrevented) navigateToTab(route.key);
@@ -117,9 +124,9 @@ function Pill({ left, width }: { left: number; width: number }) {
   return <Animated.View style={[styles.pill, move]} />;
 }
 
-type TabProps = { label: string; icon: IconName; left: number; width: number; labelWidth: number; active: boolean; onPress: () => void };
+type TabProps = { label: string; icon: IconName; left: number; width: number; labelWidth: number; active: boolean; dot?: boolean; onPress: () => void };
 
-function Tab({ label, icon, left, width, labelWidth, active, onPress }: TabProps) {
+function Tab({ label, icon, left, width, labelWidth, active, dot, onPress }: TabProps) {
   const place = useGlide(left, width);
   const lit = useSharedValue(active ? 1 : 0);
   useEffect(() => {
@@ -135,7 +142,7 @@ function Tab({ label, icon, left, width, labelWidth, active, onPress }: TabProps
     <Animated.View style={[styles.slot, place]}>
       <PressableScale
         accessibilityRole="tab"
-        accessibilityLabel={label}
+        accessibilityLabel={dot ? `${label}, new messages` : label}
         accessibilityState={{ selected: active }}
         onPress={onPress}
         style={styles.item}>
@@ -147,7 +154,10 @@ function Tab({ label, icon, left, width, labelWidth, active, onPress }: TabProps
             </Text>
           </Animated.View>
         ) : (
-          <Icon name={icon} size={ICON} color={Colors.ink} />
+          <View>
+            <Icon name={icon} size={ICON} color={Colors.ink} />
+            {dot ? <Animated.View entering={popIn()} style={styles.dot} /> : null}
+          </View>
         )}
       </PressableScale>
     </Animated.View>
@@ -163,4 +173,6 @@ const styles = StyleSheet.create({
   item: { flex: 1, alignItems: 'center', justifyContent: 'center', borderRadius: 24, overflow: 'hidden' },
   content: { flexDirection: 'row', alignItems: 'center', gap: SPACE },
   label: { fontFamily: Fonts.strong, fontSize: 14, color: Colors.white },
+  // Sits on the icon's top right corner; gold with a black edge, like the unread dot in the chat list.
+  dot: { position: 'absolute', top: -4, right: -5, width: 12, height: 12, borderRadius: 6, backgroundColor: Colors.gold, borderWidth: 1.5, borderColor: Colors.ink },
 });
