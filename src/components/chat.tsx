@@ -185,7 +185,6 @@ export function Chat({ coach }: { coach: boolean }) {
                       keyboardShouldPersistTaps="handled"
                       keyboardDismissMode="on-drag"
                       showsVerticalScrollIndicator={false}
-                      contentContainerStyle={found.length ? styles.group : undefined}
                       ItemSeparatorComponent={RowLine}
                       ListEmptyComponent={<Text style={[Type.detail, styles.problem]}>{term ? 'No one by that name.' : isCoach ? 'No members yet.' : 'No other members yet.'}</Text>}
                       renderItem={({ item: p }) => (
@@ -209,14 +208,13 @@ export function Chat({ coach }: { coach: boolean }) {
                   data={inbox}
                   keyExtractor={(r) => r.peer}
                   showsVerticalScrollIndicator={false}
-                  contentContainerStyle={styles.group}
                   ItemSeparatorComponent={RowLine}
                   renderItem={({ item: r }) => (
                     <PressableScale
                       accessibilityRole="button"
                       accessibilityLabel={`${r.isCoach ? 'Coach' : r.name}${r.unread ? ', unread' : ''}. ${r.lastFromMe ? 'You: ' : ''}${r.last}. ${inboxTime(r.lastAt)}`}
                       onPress={() => open(r.peer, r.name)}
-                      style={[styles.row, r.unread && styles.rowUnread]}>
+                      style={styles.row}>
                       <PersonAvatar peer={r.peer} name={r.name} isCoach={r.isCoach} size={52} ring />
                       <View style={styles.rowText}>
                         <View style={styles.rowTop}>
@@ -272,21 +270,20 @@ const styles = StyleSheet.create({
   page: { flex: 1, paddingHorizontal: 20, paddingTop: 12, paddingBottom: 4 },
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 4 },
   coachTitle: { paddingTop: 16 },
-  segment: { flexDirection: 'row', gap: 4, padding: 4, borderRadius: 28, backgroundColor: Colors.pill, borderWidth: 1.5, borderColor: Colors.hairline, marginTop: 16, marginBottom: 14 },
+  segment: { flexDirection: 'row', gap: 4, padding: 4, borderRadius: 28, backgroundColor: Colors.pill, marginTop: 16, marginBottom: 14 },
   segmentItem: { flex: 1, flexDirection: 'row', gap: 6, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   segmentText: { fontFamily: Fonts.strong, fontSize: 16, color: Colors.ink },
   reportBar: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48, paddingHorizontal: 16, borderRadius: 20, backgroundColor: Colors.butter, marginTop: 14 },
   reportBarText: { fontFamily: Fonts.medium, fontSize: 14, color: Colors.ink },
   reportBarAction: { fontFamily: Fonts.strong, fontSize: 14, color: Colors.ink },
   unreadDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: Colors.gold },
-  newChat: { flexDirection: 'row', alignItems: 'center', gap: 16, minHeight: 56, paddingHorizontal: 18, marginBottom: 12, borderRadius: 28, borderWidth: 1.5, borderColor: Colors.ink, backgroundColor: Colors.white },
-  newIcon: { width: 44, height: 44, borderRadius: 22, backgroundColor: Colors.ink, alignItems: 'center', justifyContent: 'center' },
+  // The plus sits in the same column as the photos below, so "New message" lines up with the names.
+  newChat: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, marginBottom: 4 },
+  newIcon: { width: 40, height: 40, borderRadius: 20, marginHorizontal: 6, backgroundColor: Colors.ink, alignItems: 'center', justifyContent: 'center' },
   problem: { color: Colors.error, paddingVertical: 6 },
-  search: { minHeight: 48, borderRadius: 16, paddingHorizontal: 16, marginBottom: 12, backgroundColor: Colors.field, borderWidth: 1.5, borderColor: Colors.hairline, fontFamily: Fonts.body, fontSize: 16, color: Colors.ink },
-  group: { backgroundColor: Colors.white, borderRadius: 24, borderWidth: 1.5, borderColor: Colors.hairline, overflow: 'hidden', marginBottom: 16 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 76, paddingVertical: 12, paddingHorizontal: 14 },
-  rowUnread: { backgroundColor: Colors.butterTint },
-  rowLine: { height: 1, backgroundColor: Colors.faint, marginLeft: 78 },
+  search: { minHeight: 48, borderRadius: 16, paddingHorizontal: 16, marginBottom: 6, backgroundColor: Colors.field, borderWidth: 1.5, borderColor: Colors.hairline, fontFamily: Fonts.body, fontSize: 16, color: Colors.ink },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 76, paddingVertical: 12 },
+  rowLine: { height: 1, backgroundColor: Colors.faint, marginLeft: 64 },
   rowName: { flexShrink: 1 },
   rowText: { flex: 1, gap: 2 },
   rowTop: { flexDirection: 'row', alignItems: 'center', gap: 8 },

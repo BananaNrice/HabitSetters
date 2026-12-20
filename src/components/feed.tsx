@@ -6,7 +6,7 @@ import { useCallback, useRef, useState } from 'react';
 import { Alert, FlatList, Modal, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { CardShadow, Colors, Fonts, Type } from '@/constants/theme';
+import { Colors, Fonts, Type } from '@/constants/theme';
 import { useAuth } from '@/lib/auth';
 import { blockMember } from '@/lib/blocks';
 import {
@@ -298,7 +298,7 @@ export function Feed({ coach }: { coach: boolean }) {
           const mineReactions = reactions[p.id] ?? {};
           const chips = EMOJIS.filter((e) => (mineReactions[e]?.length ?? 0) > 0);
           return (
-            <View style={[styles.post, p.authorIsCoach ? styles.postCoach : mine && styles.postMine]}>
+            <View style={[styles.post, mine && !p.authorIsCoach && styles.postMine]}>
               <View style={styles.head}>
                 <PersonAvatar peer={p.authorId} name={p.authorName} isCoach={p.authorIsCoach} size={40} ring />
                 <View style={styles.fill}>
@@ -465,15 +465,14 @@ function FeedSkeleton() {
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   skeletons: { gap: 12 },
-  skeletonPost: { borderRadius: 24, paddingVertical: 14, paddingHorizontal: 16, gap: 10, backgroundColor: Colors.white, borderWidth: 1.5, borderColor: Colors.hairline },
+  skeletonPost: { borderRadius: 24, paddingVertical: 14, paddingHorizontal: 16, gap: 10, backgroundColor: Colors.white, borderWidth: 1, borderColor: Colors.hairline },
   skeletonLines: { flex: 1, gap: 8 },
   viewer: { flex: 1, backgroundColor: 'rgba(0,0,0,0.94)' },
   viewerClose: { alignSelf: 'flex-end', width: 48, height: 48, borderRadius: 24, margin: 12, backgroundColor: 'rgba(255,255,255,0.18)', alignItems: 'center', justifyContent: 'center' },
   list: { paddingTop: 4, paddingBottom: 12, gap: 14, flexGrow: 1 },
   empty: { paddingTop: 32 },
-  post: { borderRadius: 24, paddingVertical: 14, paddingHorizontal: 16, gap: 10, backgroundColor: Colors.white, borderWidth: 1.5, borderColor: Colors.hairline, boxShadow: CardShadow },
-  postCoach: { borderColor: Colors.gold, borderWidth: 2 },
-  postMine: { backgroundColor: Colors.butterTint, borderColor: Colors.butter },
+  post: { borderRadius: 24, paddingVertical: 14, paddingHorizontal: 16, gap: 10, backgroundColor: Colors.white, borderWidth: 1, borderColor: Colors.hairline },
+  postMine: { backgroundColor: Colors.butterTint },
   head: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   whoRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   whoName: { flexShrink: 1 },
@@ -492,17 +491,17 @@ const styles = StyleSheet.create({
   linkImage: { width: '100%', height: 150, backgroundColor: Colors.pill },
   linkText: { paddingVertical: 10, paddingHorizontal: 14, gap: 2 },
   linkSite: { fontFamily: Fonts.strong, fontSize: 12, letterSpacing: 0.7, textTransform: 'uppercase', color: Colors.muted },
-  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, paddingTop: 10, borderTopWidth: 1, borderTopColor: Colors.faint },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   chip: { minHeight: 44, minWidth: 44, paddingHorizontal: 14, borderRadius: 22, backgroundColor: Colors.white, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: Colors.hairline },
   chipOn: { backgroundColor: Colors.gold, borderColor: Colors.ink },
   chipText: { fontFamily: Fonts.strong, fontSize: 14, color: Colors.ink },
-  picker: { flexDirection: 'row', gap: 4, padding: 6, borderRadius: 28, backgroundColor: Colors.white, borderWidth: 1.5, borderColor: Colors.hairline, alignSelf: 'flex-start' },
+  picker: { flexDirection: 'row', gap: 4, padding: 6, borderRadius: 28, backgroundColor: Colors.pill, alignSelf: 'flex-start' },
   pickEmoji: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
   emoji: { fontSize: 26 },
   reportBar: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48, paddingHorizontal: 16, borderRadius: 20, backgroundColor: Colors.butter, marginBottom: 4 },
   reportBarText: { fontFamily: Fonts.medium, fontSize: 14, color: Colors.ink },
   reportBarAction: { fontFamily: Fonts.strong, fontSize: 14, color: Colors.ink },
-  replying: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8, paddingHorizontal: 14, borderRadius: 18, backgroundColor: Colors.mist, borderWidth: 1.5, borderColor: Colors.hairline, borderLeftWidth: 4, borderLeftColor: Colors.gold, marginTop: 4 },
+  replying: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8, paddingHorizontal: 14, borderRadius: 18, backgroundColor: Colors.mist, borderLeftWidth: 4, borderLeftColor: Colors.gold, marginTop: 4 },
   round: { width: 44, height: 44, borderRadius: 22, backgroundColor: Colors.pill, alignItems: 'center', justifyContent: 'center' },
   previews: { flexGrow: 0, marginTop: 6 },
   previewRow: { gap: 8, paddingVertical: 4 },
