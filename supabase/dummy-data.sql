@@ -83,8 +83,4 @@ begin
     ('d0000000-0000-0000-0000-000000000001', inner_one, current_date - 1, notes[5], true),
     ('d0000000-0000-0000-0000-000000000003', inner_one, current_date - 1, notes[6], true)
   on conflict do nothing;
-
-  -- Maya lets Coach Cher read her private reflections.
-  insert into public.consent_events (user_id, kind, granted)
-  values ('d0000000-0000-0000-0000-000000000001', 'coach_journal', true);
 end $$;

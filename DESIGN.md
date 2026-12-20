@@ -54,7 +54,7 @@ Pills for buttons and chips. Corners: inputs 16, option cards 20, task cards 22,
 Motion follows the phone's Reduce Motion setting (the Reanimated default; don't override it).
 
 ## Wording
-Only offer what works. Features that aren't built are left out or marked "coming soon". Privacy text follows the product decision: journals are private unless the member lets Coach Cher read them.
+Only offer what works. Features that aren't built are left out or marked "coming soon". Privacy text follows the product decision: journals are private to the member, and Coach Cher can never read them. Only what a member shares to the feed is seen by others.
 
 ## Before calling a screen done
 - Uses the shared pieces and tokens above

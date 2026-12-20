@@ -20,7 +20,6 @@ export type MemberData = {
   supportStyle: SupportStyle | null;
   /** Task id to "HH:MM". Saved now, used once push notifications are built. */
   reminders: Record<string, string>;
-  coachCanReadJournal: boolean;
   /** Share day and month of birth with the coach for a greeting. */
   birthdayGreeting: boolean;
   /** Email tips and news. */
@@ -35,7 +34,6 @@ export const emptyMemberData: MemberData = {
   why: '',
   supportStyle: null,
   reminders: {},
-  coachCanReadJournal: false,
   birthdayGreeting: false,
   emailNews: false,
   checkIns: [],

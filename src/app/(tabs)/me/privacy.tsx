@@ -35,12 +35,6 @@ export default function Privacy() {
       <View style={[styles.box, { marginTop: 18 }]}>
         <Label style={styles.boxTitle}>Your choices</Label>
         <Choice
-          title="Coach Cher can read my private journal"
-          detail="So she can support you personally."
-          value={data.coachCanReadJournal}
-          onChange={(v) => update((d) => ({ ...d, coachCanReadJournal: v }))}
-        />
-        <Choice
           title="Birthday greeting"
           detail="Shares your day and month with Coach Cher."
           value={data.birthdayGreeting}

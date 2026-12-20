@@ -186,7 +186,7 @@ export default function Reflection() {
       <Rise index={2} style={styles.who}>
         <SwitchCard
           title="Share on the feed"
-          detail={shared ? 'Posts to the feed with your name.' : data.coachCanReadJournal ? 'Private to you and Coach Cher.' : 'Private to you.'}
+          detail={shared ? 'Posts to the feed with your name.' : 'Private to you.'}
           value={shared}
           onChange={setShared}
         />
