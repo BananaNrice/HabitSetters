@@ -1,8 +1,8 @@
 // Join the stack (D-Payment) and Payment failed (D-PaymentFailed).
 // No card details are ever typed into this app. Membership is an Apple in-app subscription run
 // through RevenueCat (src/lib/purchases.ts), sold from our own screen with the App Store price.
-// Until a build switches payments on, the Pay button
-// says payments are coming soon, exactly as in v1.
+// Until a build switches payments on, the screen says the coach adds members, and never mentions
+// paying by card (Apple only allows its own payments for a digital membership).
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -40,15 +40,13 @@ export function JoinScreen({ onBack }: { onBack: () => void }) {
           <Heading>Join HabitSetters.</Heading>
         </View>
 
-        <PlanCard />
-
         <View style={styles.note}>
-          <Text style={Type.title}>Card payment is coming soon</Text>
-          <Text style={[Type.body, { marginTop: 4 }]}>Until it is ready, your coach adds new members by hand.</Text>
+          <Text style={Type.title}>Your coach adds new members</Text>
+          <Text style={[Type.body, { marginTop: 4 }]}>Joining in the app isn’t available in this version.</Text>
         </View>
 
         <View style={styles.footer}>
-          <Button label="Pay $120 CAD" onPress={() => Alert.alert('Coming soon', 'Paying in the app will be added soon.')} />
+          <Button label="Back" onPress={onBack} />
           {__DEV__ ? <Button label="Preview: payment failed" variant="text" onPress={() => setFailed(true)} /> : <View style={{ height: 44 }} />}
         </View>
       </View>
@@ -56,9 +54,14 @@ export function JoinScreen({ onBack }: { onBack: () => void }) {
   );
 }
 
-function PlanCard({ price = '$120', per = 'CAD per year' }: { price?: string; per?: string }) {
+// Shown only when the App Store prices haven't loaded. The real prices are the App Store Connect
+// subscription prices; keep these in step with them.
+const FALLBACK_YEARLY = '$249';
+const FALLBACK_MONTHLY = 'or $25 CAD per month';
+
+function PlanCard({ price = FALLBACK_YEARLY, per = 'CAD per year', also }: { price?: string; per?: string; also?: string }) {
   return (
-    <View accessible accessibilityLabel={`Founding member, November 2026 to December 2027, ${price} ${per}`} style={styles.plan}>
+    <View accessible accessibilityLabel={`Founding member, November 2026 to December 2027, ${price} ${per}${also ? `, ${also}` : ''}`} style={styles.plan}>
       <View style={styles.flex}>
         <Text style={styles.tag}>Founding member</Text>
         <Text style={[Type.detail, { marginTop: 4 }]}>Nov 2026 to Dec 2027</Text>
@@ -66,6 +69,7 @@ function PlanCard({ price = '$120', per = 'CAD per year' }: { price?: string; pe
       <View style={styles.price}>
         <Text style={styles.amount}>{price}</Text>
         <Text style={Type.label}>{per}</Text>
+        {also ? <Text style={Type.label}>{also}</Text> : null}
       </View>
     </View>
   );
@@ -150,7 +154,11 @@ function AppleJoinScreen({ onBack }: { onBack: () => void }) {
             ))}
           </View>
         ) : (
-          <PlanCard price={price ?? (packageState === 'loading' ? '…' : '$120')} per={price ? `per ${period}` : 'CAD per year'} />
+          <PlanCard
+            price={price ?? (packageState === 'loading' ? '…' : FALLBACK_YEARLY)}
+            per={price ? `per ${period}` : 'CAD per year'}
+            also={price ? undefined : FALLBACK_MONTHLY}
+          />
         )}
 
         <View style={styles.note}>

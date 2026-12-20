@@ -14,4 +14,4 @@ export async function removeMember(client: SupabaseClient, memberId: string) {
 }
 
 export const REMOVE_WARNING =
-  'This deletes all their feed posts and ends their access to the app. They cannot rejoin by paying again. Their account is not deleted.';
+  'This deletes all their feed posts and the private messages they sent to other members, and ends their access to the app. They cannot rejoin by paying again. Their account is not deleted.';

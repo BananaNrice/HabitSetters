@@ -400,6 +400,69 @@ test('members can message each other privately, never someone blocked, and the c
   assert.equal(await count('select 1 from public.member_messages'), 0);
 });
 
+test('chat reports: a member reports what was sent to them, only the coach sees it and can act', async () => {
+  const [R1, R2, R3] = ['00000000-0000-0000-0000-00000000004a', '00000000-0000-0000-0000-00000000004b', '00000000-0000-0000-0000-00000000004c'];
+  for (const [id, name] of [[R1, 'Report One'], [R2, 'Report Two'], [R3, 'Report Three']]) {
+    await signUp(id, name, '1990-07-07');
+    await db.exec(`insert into public.memberships values ('${id}', current_date - 1, current_date + 365)`);
+  }
+  // R2 sends R1 two messages; R1 answers once.
+  const rude = await as(R2, async () => {
+    await db.query('select public.send_member_message($1, $2)', [R1, 'first']);
+    return (await db.query<{ id: string }>('select public.send_member_message($1, $2) as id', [R1, 'rude'])).rows[0].id;
+  });
+  const mine = await as(R1, async () => (await db.query<{ id: string }>('select public.send_member_message($1, $2) as id', [R2, 'please stop'])).rows[0].id);
+
+  await as(R1, async () => {
+    // One message they sent you, or their latest messages to you. Never your own message.
+    await db.query('select public.report_member_chat($1, $2)', [R2, rude]);
+    await db.query('select public.report_member_chat($1)', [R2]);
+    await assert.rejects(db.query('select public.report_member_chat($1, $2)', [R2, mine]));
+    // Not yourself, not the coach, not someone you never chatted with.
+    await assert.rejects(db.query('select public.report_member_chat($1)', [R1]));
+    await assert.rejects(db.query('select public.report_member_chat($1)', [COACH]));
+    await assert.rejects(db.query('select public.report_member_chat($1)', [R3]));
+    // Reports are not readable or writable directly, and only the coach can list or act on them.
+    await assert.rejects(db.query('select 1 from public.chat_reports'));
+    await assert.rejects(db.query(`insert into public.chat_reports (reported_id) values ('${R2}')`));
+    await assert.rejects(db.query('select * from public.load_chat_reports()'));
+  });
+
+  const reports = await as(COACH, async () =>
+    (await db.query<{ id: string; reported_id: string; messages: { id: string; body: string }[] }>('select * from public.load_chat_reports()')).rows.filter((r) => r.reported_id === R2),
+  );
+  assert.equal(reports.length, 2);
+  const bodies = reports.map((r) => r.messages.map((m) => m.body).join(',')).sort();
+  assert.deepEqual(bodies, ['rude', 'rude,first']);
+  // The coach still can't read the chat itself.
+  await as(COACH, async () => assert.equal(await count('select 1 from public.member_messages'), 0));
+
+  // Deleting the reported messages removes them for both members and closes that report.
+  const single = reports.find((r) => r.messages.length === 1)!;
+  await as(R2, () => assert.rejects(db.query('select public.remove_reported_messages($1)', [single.id])));
+  await as(COACH, () => db.query('select public.remove_reported_messages($1)', [single.id]));
+  await as(R1, async () => {
+    const left = (await db.query<{ body: string }>('select body from public.member_messages order by created_at')).rows.map((r) => r.body);
+    assert.deepEqual(left, ['first', 'please stop']);
+  });
+
+  // Removing the member deletes the messages they sent; the reporter's own messages stay.
+  const other = reports.find((r) => r.id !== single.id)!;
+  await as(COACH, async () => {
+    await db.query('select public.remove_member($1)', [R2]);
+    const row = (await db.query<{ reported_removed: boolean }>('select reported_removed from public.load_chat_reports() where id = $1', [other.id])).rows[0];
+    assert.equal(row.reported_removed, true);
+    await db.query('select public.dismiss_chat_report($1)', [other.id]);
+    assert.equal(await count(`select 1 from public.load_chat_reports() where reported_id = '${R2}'`), 0);
+  });
+  await as(R1, async () => {
+    const left = (await db.query<{ body: string }>('select body from public.member_messages')).rows.map((r) => r.body);
+    assert.deepEqual(left, ['please stop']);
+  });
+
+  await db.exec(`delete from auth.users where id in ('${R1}', '${R2}', '${R3}')`);
+});
+
 test('one chat per pair: read state, Seen and the coach inbox', async () => {
   const [P1, P2, P3] = ['00000000-0000-0000-0000-00000000002a', '00000000-0000-0000-0000-00000000002b', '00000000-0000-0000-0000-00000000002c'];
   for (const [id, name] of [[P1, 'Pair One'], [P2, 'Pair Two'], [P3, 'Pair Three']]) {

@@ -13,11 +13,13 @@ import { Skeleton } from '@/components/skeleton';
 import { IconButton } from '@/components/ui';
 import { Colors, Fonts, Type } from '@/constants/theme';
 import { useAuth } from '@/lib/auth';
+import { blockMember } from '@/lib/blocks';
 import { deleteChatMessage, loadConversation, loadPeerReadAt, loadPeople, markChatRead, sendChatMessage } from '@/lib/chat';
 import {
   clockTime, COACH_PEER, dayLine, isMine, layoutMessages, mergeMessages, seenMessageId, threadKey, usesCoachTable,
   type ChatMessage, type Shown,
 } from '@/lib/chat-logic';
+import { reportChat, REPORTED_LATEST } from '@/lib/chat-reports';
 import { useDraft } from '@/lib/drafts';
 import { tap } from '@/lib/haptics';
 import { useStacks } from '@/lib/stack-data';
@@ -49,6 +51,9 @@ export default function Conversation() {
     };
   }, [params.name, coachChat, ready, me, peer, isCoach]);
   const name = params.name || (coachChat ? 'Coach' : lookedUp || 'Chat');
+  const first = name.split(' ')[0];
+  // A chat between two members can be reported and blocked. Chats with the coach can't.
+  const memberChat = ready && !isCoach && !coachChat;
 
   const [server, setServer] = useState<ChatMessage[] | null>(null);
   const [pending, setPending] = useState<ChatMessage[]>([]);
@@ -115,11 +120,79 @@ export default function Conversation() {
     deliver({ id: `local-${Date.now()}`, senderId: me, body, createdAt: new Date().toISOString(), status: 'sending' });
   }
 
+  function leave() {
+    if (router.canGoBack()) router.back();
+    else router.replace('/community');
+  }
+
+  async function block() {
+    if (!supabase) return;
+    try {
+      await blockMember(supabase, peer);
+      leave();
+    } catch {
+      setProblem('Could not block that member. Try again.');
+    }
+  }
+
+  function confirmBlock() {
+    Alert.alert(`Block ${name}?`, 'Neither of you can message the other, this chat is hidden and you won’t see their posts. They are not told. You can unblock them in Settings.', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Block', style: 'destructive', onPress: () => void block() },
+    ]);
+  }
+
+  /** Reports one message, or with no id the last few messages they sent you. */
+  function report(messageId: string | null) {
+    Alert.alert(
+      messageId ? 'Report this message?' : `Report ${name}?`,
+      messageId
+        ? 'Your coach will see this message so they can look into it. They will not see that it was you.'
+        : `Your coach will see the last ${REPORTED_LATEST} messages ${first} sent you so they can look into it. They will not see that it was you.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Report',
+          style: 'destructive',
+          onPress: async () => {
+            if (!supabase) return;
+            try {
+              await reportChat(supabase, peer, messageId);
+              Alert.alert('Thank you', `Your coach has been told and will look at it. You can also block ${first} so neither of you can message the other.`, [
+                { text: 'Not now', style: 'cancel' },
+                { text: `Block ${first}`, style: 'destructive', onPress: () => void block() },
+              ]);
+            } catch {
+              setProblem('Could not send that report. Try again.');
+            }
+          },
+        },
+      ],
+    );
+  }
+
+  function menu() {
+    const theirs = messages.some((m) => m.senderId === peer);
+    Alert.alert(name, undefined, [
+      ...(theirs ? [{ text: `Report ${first}`, onPress: () => report(null) }] : []),
+      { text: `Block ${first}`, style: 'destructive' as const, onPress: confirmBlock },
+      { text: 'Cancel', style: 'cancel' as const },
+    ]);
+  }
+
   function options(m: Shown) {
     if (m.status === 'failed') {
       Alert.alert('Message not sent', undefined, [
         { text: 'Try again', onPress: () => deliver({ ...m, status: 'sending', createdAt: new Date().toISOString() }) },
         { text: 'Delete', style: 'destructive', onPress: () => setPending((all) => all.filter((p) => p.id !== m.id)) },
+        { text: 'Cancel', style: 'cancel' },
+      ]);
+      return;
+    }
+    if (!m.mine && memberChat && !m.status && m.senderId === peer) {
+      Alert.alert('Message options', undefined, [
+        { text: 'Report this message', onPress: () => report(m.id) },
+        { text: `Block ${first}`, style: 'destructive', onPress: confirmBlock },
         { text: 'Cancel', style: 'cancel' },
       ]);
       return;
@@ -157,6 +230,7 @@ export default function Conversation() {
             </View>
             <Text style={Type.detail}>{coachChat ? 'Private chat with your coach' : 'Private chat'}</Text>
           </View>
+          {memberChat ? <IconButton icon="more" label={`Report or block ${name}`} onPress={menu} /> : null}
         </View>
 
         {problem ? <Text accessibilityRole="alert" style={styles.problem}>{problem}</Text> : null}
@@ -180,7 +254,7 @@ export default function Conversation() {
                 <Text style={[Type.body, styles.emptyText]}>{coachChat ? 'Ask your coach anything. Only the two of you can see this chat.' : `Say hello to ${name.split(' ')[0]}.`}</Text>
               </View>
             }
-            renderItem={({ item }) => <Bubble message={item} seen={item.id === seenId} onLongPress={() => options(item)} />}
+            renderItem={({ item }) => <Bubble message={item} seen={item.id === seenId} hasOptions={item.mine || memberChat} onLongPress={() => options(item)} />}
           />
         )}
 
@@ -209,7 +283,7 @@ export default function Conversation() {
   );
 }
 
-function Bubble({ message: m, seen, onLongPress }: { message: Shown; seen: boolean; onLongPress: () => void }) {
+function Bubble({ message: m, seen, hasOptions, onLongPress }: { message: Shown; seen: boolean; hasOptions: boolean; onLongPress: () => void }) {
   const status = m.status === 'sending' ? 'Sending…' : m.status === 'failed' ? 'Not sent. Tap to try again.' : seen ? 'Seen' : '';
   return (
     <View style={m.startOfRun ? styles.runStart : undefined}>
@@ -217,7 +291,7 @@ function Bubble({ message: m, seen, onLongPress }: { message: Shown; seen: boole
       <PressableScale
         accessibilityRole="text"
         accessibilityLabel={`${m.mine ? 'You' : 'They'} said ${m.body}, ${clockTime(m.createdAt)}${status ? `, ${status}` : ''}`}
-        accessibilityHint={m.mine ? 'Long press for options' : undefined}
+        accessibilityHint={hasOptions ? (m.mine ? 'Long press for options' : 'Long press to report or block') : undefined}
         onPress={m.status === 'failed' ? onLongPress : undefined}
         onLongPress={onLongPress}
         style={[styles.bubble, m.mine ? styles.mine : styles.theirs, m.endOfRun && (m.mine ? styles.mineTail : styles.theirsTail), m.status === 'sending' && styles.sending]}>

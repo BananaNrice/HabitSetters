@@ -47,6 +47,7 @@ export function useNotifications() {
         setAdminView(true);
         router.push('/admin-messages');
       }
+      if (kind === 'chat_report') router.push('/chat-reports');
       if (kind === 'message') {
         // Newer messages name who wrote, so the tap opens that conversation straight away.
         if (typeof peer === 'string' && (peer === 'coach' || /^[0-9a-f-]{36}$/i.test(peer))) {

@@ -19,9 +19,11 @@ type Props = {
   extra?: ReactNode;
   primary: { label: string; onPress: () => void };
   secondary?: { label: string; onPress: () => void };
+  /** A quiet red text button under the others, such as Delete my account. */
+  tertiary?: { label: string; onPress: () => void };
 };
 
-export function StatusScreen({ label, badge, pills, title, body, extra, primary, secondary }: Props) {
+export function StatusScreen({ label, badge, pills, title, body, extra, primary, secondary, tertiary }: Props) {
   return (
     <SafeAreaView style={styles.fill}>
       <View style={styles.page}>
@@ -53,6 +55,7 @@ export function StatusScreen({ label, badge, pills, title, body, extra, primary,
         <View style={styles.footer}>
           <Button label={primary.label} onPress={primary.onPress} />
           {secondary ? <Button label={secondary.label} variant="text" onPress={secondary.onPress} /> : <View style={{ height: 44 }} />}
+          {tertiary ? <Button label={tertiary.label} variant="text" danger onPress={tertiary.onPress} /> : null}
         </View>
       </View>
     </SafeAreaView>
