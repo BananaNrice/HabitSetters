@@ -6,7 +6,7 @@ import { Field } from '@/components/field';
 import { Icon } from '@/components/icons';
 import { ReminderList } from '@/components/reminder-list';
 import { Rise } from '@/components/rise';
-import { Body, Button, Chip, Detail, Footer, Heading, Label, Logo, Option, Screen, SwitchCard, Title, TopBar } from '@/components/ui';
+import { Body, Button, Chip, Detail, Footer, Heading, Label, Logo, Option, Screen, Title, TopBar } from '@/components/ui';
 import { Colors, Fonts, Type } from '@/constants/theme';
 import { SUPPORT_STYLES, type SupportStyle } from '@/lib/member-data';
 import { reminderTimes } from '@/lib/reminders';
@@ -159,14 +159,6 @@ export default function Onboarding() {
               <Option title={s.title} detail={s.detail} selected={style === s.id} onPress={() => setStyle(s.id)} />
             </Rise>
           ))}
-        </View>
-        <View style={{ marginTop: 16 }}>
-          <SwitchCard
-            title="Let Coach Cher read my private reflections"
-            detail="She reads it only to support you personally. It’s off unless you turn it on, and you can change it any time."
-            value={data.coachCanReadJournal}
-            onChange={(v) => update((d) => ({ ...d, coachCanReadJournal: v }))}
-          />
         </View>
         <Footer>
           <Button label="Continue" onPress={next} disabled={!style} />

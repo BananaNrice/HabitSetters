@@ -77,7 +77,7 @@ test('member A cannot read member B data', async () => {
 test('member A cannot act as member B', async () => {
   await as(A, async () => {
     await assert.rejects(db.query(`insert into public.direct_messages (member_id, body) values ('${B}', 'x')`));
-    await assert.rejects(db.query(`insert into public.consent_events (user_id, kind, granted) values ('${B}', 'coach_journal', true)`));
+    await assert.rejects(db.query(`insert into public.consent_events (user_id, kind, granted) values ('${B}', 'birthday', true)`));
   });
 });
 
@@ -89,15 +89,16 @@ test('members cannot make themselves coach or grant themselves membership', asyn
   });
 });
 
-test('coach reads a private journal only after the member opts in', async () => {
+test('coach never reads a private journal, even with an old opt-in', async () => {
   const read = () => as(COACH, () => count('select 1 from public.journal_entries'));
-  const consent = (granted: boolean) =>
-    as(B, () => db.query(`insert into public.consent_events (user_id, kind, granted) values ('${B}', 'coach_journal', ${granted})`));
   assert.equal(await read(), 0);
-  await consent(true);
+  // A choice saved by an older version of the app no longer grants anything.
+  await as(B, () => db.query(`insert into public.consent_events (user_id, kind, granted) values ('${B}', 'coach_journal', true)`));
+  assert.equal(await read(), 0);
+  // Shared to the feed, it is visible like any other shared post.
+  await db.query(`update public.journal_entries set shared_with_community = true where user_id = '${B}'`);
   assert.equal(await read(), 1);
-  await consent(false);
-  assert.equal(await read(), 0);
+  await db.query(`update public.journal_entries set shared_with_community = false where user_id = '${B}'`);
 });
 
 test('sign-up refuses under 18 and missing terms', async () => {

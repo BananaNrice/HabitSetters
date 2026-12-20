@@ -124,11 +124,9 @@ export default function AdminMember() {
 
           {loaded?.entry ? (
             <View style={styles.entry}>
-              <Text style={Type.label}>{loaded.entry.shared_with_community ? 'Shared reflection' : 'Reflection'} · {short(loaded.entry.day)}</Text>
+              <Text style={Type.label}>Shared reflection · {short(loaded.entry.day)}</Text>
               <Text style={Type.body}>“{loaded.entry.body}”</Text>
-              <Text style={Type.detail}>
-                {loaded.entry.shared_with_community ? `${first} shared this with the community.` : `${first} turned on reflection sharing with you.`}
-              </Text>
+              <Text style={Type.detail}>{first} shared this with the community.</Text>
             </View>
           ) : null}
 

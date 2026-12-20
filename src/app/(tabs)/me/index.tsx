@@ -84,7 +84,7 @@ export default function Me() {
           <RowGroup>
             <Row label="Support style" value={SUPPORT_STYLES.find((s) => s.id === data.supportStyle)?.title ?? 'Not chosen'} />
             <Row label="Reminder times" value={reminders ? `${reminders} saved` : 'Off'} />
-            <Row label="Private reflections" value={data.coachCanReadJournal ? 'Coach Cher can read it' : 'Only you'} last />
+            <Row label="Private reflections" value="Only you" last />
           </RowGroup>
         </Rise>
       </View>

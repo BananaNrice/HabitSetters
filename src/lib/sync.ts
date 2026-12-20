@@ -11,7 +11,7 @@ export type ProfileFields = {
 };
 
 /** The choices a member can change on Privacy. Each change is one row in consent_events. */
-export type ConsentKind = 'coach_journal' | 'birthday' | 'marketing';
+export type ConsentKind = 'birthday' | 'marketing';
 
 /** One change to send to the database. */
 export type Op =
@@ -40,9 +40,6 @@ export function diffMemberData(prev: MemberData, next: MemberData): Op[] {
   if (prev.supportStyle !== next.supportStyle) fields.support_style = next.supportStyle;
   if (Object.keys(fields).length > 0) ops.push({ kind: 'profile', fields });
 
-  if (prev.coachCanReadJournal !== next.coachCanReadJournal) {
-    ops.push({ kind: 'consent', consent: 'coach_journal', granted: next.coachCanReadJournal });
-  }
   if (prev.birthdayGreeting !== next.birthdayGreeting) {
     ops.push({ kind: 'consent', consent: 'birthday', granted: next.birthdayGreeting });
   }
@@ -92,7 +89,6 @@ export type RemoteRows = {
     onboarded: boolean;
   };
   reminders: { slot: string; remind_at: string }[];
-  coachJournal: boolean;
   birthday?: boolean;
   marketing?: boolean;
   checkIns: { task_id: string; day: string }[];
@@ -125,7 +121,6 @@ export function memberDataFromRemote(rows: RemoteRows): MemberData {
     why: rows.profile.why ?? '',
     supportStyle: rows.profile.support_style,
     reminders,
-    coachCanReadJournal: rows.coachJournal,
     birthdayGreeting: rows.birthday ?? false,
     emailNews: rows.marketing ?? false,
     checkIns,

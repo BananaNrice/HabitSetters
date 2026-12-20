@@ -87,7 +87,7 @@ export async function loadRemote(client: SupabaseClient, userId: string): Promis
       .from('consent_events')
       .select('kind, granted')
       .eq('user_id', userId)
-      .in('kind', ['coach_journal', 'birthday', 'marketing'])
+      .in('kind', ['birthday', 'marketing'])
       .order('id', { ascending: false }),
     client.from('check_ins').select('task_id, day').eq('user_id', userId),
     client
@@ -104,7 +104,6 @@ export async function loadRemote(client: SupabaseClient, userId: string): Promis
   return memberDataFromRemote({
     profile: ok(profile) as never,
     reminders: ok(reminders) ?? [],
-    coachJournal: latest('coach_journal'),
     birthday: latest('birthday'),
     marketing: latest('marketing'),
     checkIns: ok(checkIns) ?? [],
@@ -184,7 +183,7 @@ export async function loadMembershipState(client: SupabaseClient, userId: string
   return row.ends_on < today ? 'ended' : 'active';
 }
 
-/** Admin only. One member's profile, support choices, check-ins and the newest reflection the admin is allowed to read. */
+/** Admin only. One member's profile, support choices, check-ins and the newest reflection they shared to the feed. */
 export async function loadAdminMember(client: SupabaseClient, memberId: string) {
   const [profile, membership, consents, checkIns, entry, monthly] = await Promise.all([
     client.from('profiles').select('display_name, why, support_style, date_of_birth, created_at').eq('id', memberId).single(),
@@ -193,11 +192,11 @@ export async function loadAdminMember(client: SupabaseClient, memberId: string) 
       .from('consent_events')
       .select('kind, granted')
       .eq('user_id', memberId)
-      .in('kind', ['coach_journal', 'birthday'])
+      .eq('kind', 'birthday')
       .order('id', { ascending: false }),
     client.from('check_ins').select('task_id, day').eq('user_id', memberId),
-    // The database only returns reflections the admin may read: shared ones, or all if the member opted in.
-    client.from('journal_entries').select('body, day, shared_with_community').eq('user_id', memberId).neq('body', '').order('day', { ascending: false }).limit(1),
+    // Private reflections stay private to the member; the coach only sees what was shared to the feed.
+    client.from('journal_entries').select('body, day').eq('user_id', memberId).eq('shared_with_community', true).neq('body', '').order('day', { ascending: false }).limit(1),
     client.from('monthly_checkins').select('month, overall, effort, reminders, note').eq('user_id', memberId).order('month', { ascending: false }).limit(1),
   ]);
   const events = (ok(consents) ?? []) as { kind: string; granted: boolean }[];
@@ -206,9 +205,8 @@ export async function loadAdminMember(client: SupabaseClient, memberId: string) 
     profile: ok(profile) as { display_name: string; why: string | null; support_style: SupportStyle | null; date_of_birth: string; created_at: string },
     startsOn: (ok(membership) as { starts_on: string } | null)?.starts_on ?? null,
     birthdayShared: latest('birthday'),
-    journalShared: latest('coach_journal'),
     checkIns: ((ok(checkIns) ?? []) as { task_id: string; day: string }[]).map((c) => ({ taskId: c.task_id, day: c.day })),
     monthly: ((ok(monthly) ?? []) as { month: string; overall: number; effort: string; reminders: string; note: string }[])[0] ?? null,
-    entry: ((ok(entry) ?? []) as { body: string; day: string; shared_with_community: boolean }[])[0] ?? null,
+    entry: ((ok(entry) ?? []) as { body: string; day: string }[])[0] ?? null,
   };
 }

@@ -6,7 +6,7 @@ import { SUPPORT_EMAIL } from './support';
 export type LegalDoc = 'guidelines' | 'terms' | 'privacy';
 export type LegalSection = { heading: string; paragraphs: string[] };
 
-export const UPDATED = 'December 19, 2026';
+export const UPDATED = 'December 20, 2026';
 
 /** Shown before an account is deleted, in Privacy and on the membership notices. Matches the Terms. */
 export const DELETE_ACCOUNT_WARNING =
@@ -87,7 +87,7 @@ const terms: LegalSection[] = [
   {
     heading: 'Your content',
     paragraphs: [
-      'You own what you post and write. By posting to the Feed or sharing a reflection, you let us show it to other members and to your coach inside the app. Private reflections are visible only to you, unless you allow your coach to read them in Privacy settings. Do not post anything you do not have the right to share.',
+      'You own what you post and write. By posting to the Feed or sharing a reflection, you let us show it to other members and to your coach inside the app. Private reflections are visible only to you. Your coach cannot read them. Do not post anything you do not have the right to share.',
     ],
   },
   {
@@ -137,7 +137,7 @@ const privacy: LegalSection[] = [
   {
     heading: 'Who can see what',
     paragraphs: [
-      'Only you can see your private reflections, unless you turn on “Coach Cher can read my private journal” in Privacy. Reflections you choose to share on the Feed are visible to other members. Your name appears on your posts. Coach Cher and any coach she appoints can see your profile, progress, check-ins and your messages with them so they can support you and moderate the community. Private messages between you and another member are visible only to the two of you. If one of you reports messages in that chat, Coach Cher sees the messages that were reported, so she can act on them. Your birthday is shared only if you turn on the birthday greeting.',
+      'Your journal entries and reflection answers are private to you. No one else can read them, including Coach Cher and any coach she appoints. Only what you choose to share to the Feed is visible to other members and to your coach. Your name appears on your posts. Coach Cher and any coach she appoints can see your profile, progress, check-ins and your messages with them so they can support you and moderate the community. Private messages between you and another member are visible only to the two of you. If one of you reports messages in that chat, Coach Cher sees the messages that were reported, so she can act on them. Your birthday is shared only if you turn on the birthday greeting.',
     ],
   },
   {

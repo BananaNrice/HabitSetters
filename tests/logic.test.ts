@@ -47,7 +47,7 @@ test('check-ins can be added once and removed', () => {
 });
 
 test('a journal entry checks the task off and stays private', () => {
-  assert.equal(emptyMemberData.coachCanReadJournal, false);
+  assert.equal('coachCanReadJournal' in emptyMemberData, false);
   const data = saveEntry(emptyMemberData, { taskId: 'morning', day: '2026-12-05', text: 'coffee', shared: false, photos: [] });
   assert.equal(isDone(data, 'morning', '2026-12-05'), true);
   assert.equal(saveEntry(data, { taskId: 'morning', day: '2026-12-05', text: ' ', shared: false, photos: [] }).journal.length, 0);
@@ -112,7 +112,6 @@ test('only what changed is sent to the database', () => {
   assert.deepEqual(diffMemberData(withPhotos, trimmed), [{ kind: 'photos', taskId: 't-2', day: '2026-12-09', paths: ['u/b.jpg'], removed: ['u/a.jpg'] }]);
   const deleted = saveEntry(trimmed, { taskId: 't-2', day: '2026-12-09', text: '', shared: true, photos: [] });
   assert.deepEqual(diffMemberData(trimmed, deleted), [{ kind: 'journalDelete', taskId: 't-2', day: '2026-12-09', files: ['u/b.jpg'] }]);
-  assert.deepEqual(diffMemberData(start, { ...start, coachCanReadJournal: true }), [{ kind: 'consent', consent: 'coach_journal', granted: true }]);
   assert.deepEqual(diffMemberData(start, { ...start, birthdayGreeting: true, emailNews: true }), [
     { kind: 'consent', consent: 'birthday', granted: true },
     { kind: 'consent', consent: 'marketing', granted: true },
@@ -123,7 +122,6 @@ test('saved rows turn back into the data the screens use', () => {
   const data = memberDataFromRemote({
     profile: { display_name: 'Jamie', why: null, support_style: 'gentle_nudges', onboarded: true },
     reminders: [{ slot: 'morning', remind_at: '07:00:00' }, { slot: 'evening', remind_at: '21:30:00' }],
-    coachJournal: true,
     checkIns: [{ task_id: 't-3', day: '2026-12-09' }],
     journal: [
       { task_id: 't-2', day: '2026-12-09', body: 'x', shared_with_community: true, reflection_photos: [{ path: 'u/b.jpg', position: 2 }, { path: 'u/a.jpg', position: 1 }] },
@@ -135,7 +133,6 @@ test('saved rows turn back into the data the screens use', () => {
   assert.deepEqual(data.reminders, { morning: '07:00', evening: '21:30' });
   assert.deepEqual(data.checkIns, [{ taskId: 't-3', day: '2026-12-09' }]);
   assert.deepEqual(data.journal, [{ taskId: 't-2', day: '2026-12-09', text: 'x', shared: true, photos: ['u/a.jpg', 'u/b.jpg'] }]);
-  assert.equal(data.coachCanReadJournal, true);
 });
 
 test('a month’s stack from the database keeps Cher’s topic, headings and task order', () => {

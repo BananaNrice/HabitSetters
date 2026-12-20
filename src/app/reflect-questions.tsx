@@ -93,7 +93,7 @@ export default function ReflectQuestions() {
           onChangeText={setAnswer}
           multiline
           maxLength={5000}
-          helper="Private to you. Your coach sees it only if you’ve turned on journal sharing."
+          helper="Private to you. No one else can read it, Coach Cher included."
         />
         {problem ? <Text accessibilityRole="alert" style={[Type.detail, { color: Colors.error, marginTop: 8 }]}>{problem}</Text> : null}
       </View>
