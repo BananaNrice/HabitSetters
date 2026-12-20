@@ -7,7 +7,7 @@ import { useEffect } from 'react';
 import { AppState, Platform } from 'react-native';
 
 import { useAuth } from './auth';
-import { applyReminders, registerPushToken } from './notifications';
+import { applyReminders, registerPushToken, watchPushToken } from './notifications';
 import { planReminders } from './reminders';
 import { useStacks } from './stack-data';
 import { useMemberData } from './store';
@@ -35,8 +35,8 @@ export function useNotifications() {
   }, [userId, isCoach, savedKey, checkKey, stackKey]);
 
   // Push: right after sign-in the phone asks for permission (members and the coach), and the
-  // token is saved straight away. It is saved again each time the app comes back to the front,
-  // so turning notifications on later in Settings works, and whenever the phone changes it.
+  // token is saved straight away. It is checked again each time the app comes back to the front,
+  // so turning notifications on later in Settings works, and saved whenever the phone changes it.
   useEffect(() => {
     const client = supabase;
     if (!client || !userId || userId === 'demo-user' || Platform.OS === 'web') return;
@@ -45,9 +45,8 @@ export function useNotifications() {
     const appState = AppState.addEventListener('change', (state) => {
       if (state === 'active') save(false);
     });
-    const tokens = Notifications.addPushTokenListener(() => {
-      save(false);
-    });
+    // Only a token the phone really changed is saved; see watchPushToken.
+    const tokens = watchPushToken(client);
     return () => {
       appState.remove();
       tokens.remove();
