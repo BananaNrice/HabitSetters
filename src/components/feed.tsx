@@ -2,7 +2,7 @@
 // reply to a message, react with an emoji, and report a post. Built from the chat look.
 import { Image } from 'expo-image';
 import { useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { Alert, FlatList, Modal, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -18,6 +18,7 @@ import { success, tap } from '@/lib/haptics';
 import { removeMember, REMOVE_WARNING } from '@/lib/moderation';
 import { pickPhotos, usePhotoUrls, FEED_BUCKET, type PickedPhoto } from '@/lib/photos';
 import { openLink } from '@/lib/posts';
+import { retryOnce } from '@/lib/retry';
 import { supabase } from '@/lib/supabase';
 import { useLive } from '@/lib/use-live';
 
@@ -49,21 +50,29 @@ export function Feed({ coach }: { coach: boolean }) {
   const [pulling, setPulling] = useState(false);
   const [viewing, setViewing] = useState<{ url: string; path: string; who: string } | null>(null);
 
+  // Once posts are showing, a failed background refresh keeps them and stays quiet; the next one tries again.
+  const loaded = useRef(false);
+
   const paths = (posts ?? []).flatMap((p) => p.photos);
   const urls = usePhotoUrls(paths, FEED_BUCKET);
 
   const refresh = useCallback(async () => {
-    if (!supabase) return;
+    const client = supabase;
+    if (!client) return;
     try {
-      const found = await loadFeed(supabase);
-      // Report counts are for the coach only; members can't see reports.
-      const [r, counts] = await Promise.all([loadReactions(supabase, found.map((p) => p.id)), coach ? loadReportCounts(supabase) : {}]);
+      const [found, r, counts] = await retryOnce(async () => {
+        const feed = await loadFeed(client);
+        // Report counts are for the coach only; members can't see reports.
+        const [reacts, reported] = await Promise.all([loadReactions(client, feed.map((p) => p.id)), coach ? loadReportCounts(client) : {}]);
+        return [feed, reacts, reported] as const;
+      });
       setPosts(found);
       setReactions(r);
       setReports(counts);
+      loaded.current = true;
       setProblem('');
     } catch {
-      setProblem('Could not load the feed. Check your connection.');
+      if (!loaded.current) setProblem('Could not load the feed. Check your connection.');
     }
   }, [coach]);
 

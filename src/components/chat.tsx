@@ -4,7 +4,7 @@
 // Coach Cher without her being the default. Each chat opens full screen (src/app/chat/[peer].tsx).
 // Announcements live behind the bell on Today; the coach writes them on the admin Content page.
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { FlatList, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -12,6 +12,7 @@ import { Colors, Fonts, Type } from '@/constants/theme';
 import { useAuth } from '@/lib/auth';
 import { loadInbox, loadPeople, type Person } from '@/lib/chat';
 import { loadChatReports } from '@/lib/chat-reports';
+import { retryOnce } from '@/lib/retry';
 import { inboxTime, type InboxRow } from '@/lib/chat-logic';
 import { useStacks } from '@/lib/stack-data';
 import { supabase } from '@/lib/supabase';
@@ -51,14 +52,18 @@ export function Chat({ coach }: { coach: boolean }) {
   const [problem, setProblem] = useState('');
   // Coach only: how many reports from members' private chats are waiting.
   const [chatReports, setChatReports] = useState(0);
+  // Once chats are showing, a failed background refresh keeps them and stays quiet; the next one tries again.
+  const loaded = useRef(false);
 
   const refresh = useCallback(async () => {
     if (!supabase || !ready) return;
+    const client = supabase;
     try {
-      setInbox(await loadInbox(supabase, me, isCoach));
+      setInbox(await retryOnce(() => loadInbox(client, me, isCoach)));
+      loaded.current = true;
       setProblem('');
     } catch {
-      setProblem('Could not load your chats. Check your connection.');
+      if (!loaded.current) setProblem('Could not load your chats. Check your connection.');
     }
     if (isCoach) {
       loadChatReports(supabase)
@@ -109,7 +114,7 @@ export function Chat({ coach }: { coach: boolean }) {
   const found = (people ?? []).filter((p) => !term || p.name.toLowerCase().includes(term));
 
   return (
-    <SafeAreaView edges={['top', 'left', 'right']} style={styles.fill}>
+    <SafeAreaView edges={['top', 'left', 'right']} style={styles.screen}>
       <View ref={keyboardRef} collapsable={false} style={styles.fill}>
         <View style={[styles.page, { paddingBottom: 4 + keyboardPadding }]}>
           {coach ? (
@@ -262,6 +267,8 @@ function EmptyChat({ body }: { body: string }) {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
+  // White like every other tab. Without it the navigator's default grey shows through.
+  screen: { flex: 1, backgroundColor: Colors.white },
   page: { flex: 1, paddingHorizontal: 20, paddingTop: 12, paddingBottom: 4 },
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 4 },
   coachTitle: { paddingTop: 16 },
