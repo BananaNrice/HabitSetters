@@ -26,6 +26,9 @@ export const Colors = {
   scrim: 'rgba(17, 17, 17, 0.55)',
 } as const;
 
+/** The soft lift under feed posts and chat bubbles, so cards stand off the page. */
+export const CardShadow = '0px 3px 10px rgba(17, 17, 17, 0.06)';
+
 export const Fonts = {
   heading: 'Outfit_800ExtraBold',
   section: 'Outfit_700Bold',

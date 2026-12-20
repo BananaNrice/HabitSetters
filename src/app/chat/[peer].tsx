@@ -11,7 +11,7 @@ import { PersonAvatar } from '@/components/person-avatar';
 import { PressableScale } from '@/components/pressable-scale';
 import { Skeleton } from '@/components/skeleton';
 import { IconButton } from '@/components/ui';
-import { Colors, Fonts, Type } from '@/constants/theme';
+import { CardShadow, Colors, Fonts, Type } from '@/constants/theme';
 import { useAuth } from '@/lib/auth';
 import { blockMember } from '@/lib/blocks';
 import { deleteChatMessage, loadConversation, loadPeerReadAt, loadPeople, markChatRead, sendChatMessage } from '@/lib/chat';
@@ -222,7 +222,7 @@ export default function Conversation() {
       <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={styles.header}>
           <IconButton icon="back" label="Back" onPress={() => (router.canGoBack() ? router.back() : router.replace('/community'))} />
-          <PersonAvatar peer={peer} name={name} isCoach={coachChat} size={40} />
+          <PersonAvatar peer={peer} name={name} isCoach={coachChat} size={40} ring />
           <View style={styles.headerText}>
             <View style={styles.nameRow}>
               <Text numberOfLines={1} style={styles.name}>{name}</Text>
@@ -240,6 +240,7 @@ export default function Conversation() {
         ) : (
           <FlatList
             inverted
+            style={styles.messages}
             data={shown}
             keyExtractor={(m) => m.id}
             contentContainerStyle={styles.list}
@@ -258,25 +259,27 @@ export default function Conversation() {
           />
         )}
 
-        <View style={styles.composer}>
-          <TextInput
-            accessibilityLabel={`Message ${name}`}
-            placeholder="Message"
-            placeholderTextColor={Colors.line}
-            value={draft}
-            onChangeText={setDraft}
-            maxLength={2000}
-            multiline
-            style={styles.input}
-          />
-          <PressableScale
-            accessibilityRole="button"
-            accessibilityLabel="Send message"
-            disabled={!draft.trim() || !ready}
-            onPress={send}
-            style={[styles.send, (!draft.trim() || !ready) && { backgroundColor: Colors.disabled }]}>
-            <Icon name="send" size={22} color={Colors.white} />
-          </PressableScale>
+        <View style={styles.composerBar}>
+          <View style={styles.composer}>
+            <TextInput
+              accessibilityLabel={`Message ${name}`}
+              placeholder="Message"
+              placeholderTextColor={Colors.line}
+              value={draft}
+              onChangeText={setDraft}
+              maxLength={2000}
+              multiline
+              style={styles.input}
+            />
+            <PressableScale
+              accessibilityRole="button"
+              accessibilityLabel="Send message"
+              disabled={!draft.trim() || !ready}
+              onPress={send}
+              style={[styles.send, (!draft.trim() || !ready) && { backgroundColor: Colors.disabled }]}>
+              <Icon name="send" size={22} color={Colors.white} />
+            </PressableScale>
+          </View>
         </View>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -287,7 +290,11 @@ function Bubble({ message: m, seen, hasOptions, onLongPress }: { message: Shown;
   const status = m.status === 'sending' ? 'Sending…' : m.status === 'failed' ? 'Not sent. Tap to try again.' : seen ? 'Seen' : '';
   return (
     <View style={m.startOfRun ? styles.runStart : undefined}>
-      {m.newDay ? <Text style={styles.day}>{dayLine(m.createdAt)}</Text> : null}
+      {m.newDay ? (
+        <View style={styles.dayPill}>
+          <Text style={styles.day}>{dayLine(m.createdAt)}</Text>
+        </View>
+      ) : null}
       <PressableScale
         accessibilityRole="text"
         accessibilityLabel={`${m.mine ? 'You' : 'They'} said ${m.body}, ${clockTime(m.createdAt)}${status ? `, ${status}` : ''}`}
@@ -318,28 +325,32 @@ function MessagesSkeleton() {
 
 const styles = StyleSheet.create({
   fill: { flex: 1, backgroundColor: Colors.white },
-  header: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: Colors.hairline },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 10, backgroundColor: Colors.white, borderBottomWidth: 1.5, borderBottomColor: Colors.hairline },
   headerText: { flex: 1 },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   name: { fontFamily: Fonts.section, fontSize: 18, color: Colors.ink, flexShrink: 1 },
   coachTag: { overflow: 'hidden', backgroundColor: Colors.gold, color: Colors.ink, fontFamily: Fonts.strong, fontSize: 13, paddingVertical: 2, paddingHorizontal: 8, borderRadius: 8 },
   problem: { ...Type.detail, color: Colors.error, paddingHorizontal: 20, paddingTop: 8 },
+  // The messages sit on a soft grey so the bubbles stand out, like the cards on the feed.
+  messages: { flex: 1, backgroundColor: Colors.field },
   list: { paddingHorizontal: 16, paddingVertical: 12, flexGrow: 1 },
   runStart: { marginTop: 10 },
-  day: { alignSelf: 'center', fontFamily: Fonts.strong, fontSize: 12, letterSpacing: 0.7, textTransform: 'uppercase', color: Colors.muted, marginTop: 14, marginBottom: 8 },
-  bubble: { maxWidth: '80%', paddingVertical: 10, paddingHorizontal: 14, borderRadius: 20, marginTop: 3 },
-  theirs: { alignSelf: 'flex-start', backgroundColor: Colors.pill },
-  mine: { alignSelf: 'flex-end', backgroundColor: Colors.gold },
+  dayPill: { alignSelf: 'center', paddingVertical: 4, paddingHorizontal: 12, borderRadius: 999, backgroundColor: Colors.white, borderWidth: 1, borderColor: Colors.hairline, marginTop: 14, marginBottom: 8 },
+  day: { fontFamily: Fonts.strong, fontSize: 12, letterSpacing: 0.7, textTransform: 'uppercase', color: Colors.muted },
+  bubble: { maxWidth: '80%', paddingVertical: 10, paddingHorizontal: 14, borderRadius: 20, marginTop: 3, borderWidth: 1, boxShadow: CardShadow },
+  theirs: { alignSelf: 'flex-start', backgroundColor: Colors.white, borderColor: Colors.hairline },
+  mine: { alignSelf: 'flex-end', backgroundColor: Colors.gold, borderColor: Colors.honey },
   theirsTail: { borderBottomLeftRadius: 6 },
   mineTail: { borderBottomRightRadius: 6 },
   sending: { opacity: 0.6 },
   bubbleText: { fontFamily: Fonts.body, fontSize: 16, lineHeight: 22, color: Colors.ink },
-  meta: { fontFamily: Fonts.medium, fontSize: 12, color: Colors.muted, marginTop: 4, marginHorizontal: 6 },
+  meta: { fontFamily: Fonts.medium, fontSize: 12, color: Colors.muted, marginTop: 4, marginHorizontal: 8 },
   metaMine: { alignSelf: 'flex-end' },
   empty: { flex: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 24, gap: 8, transform: [{ scaleY: -1 }] },
   emptyText: { textAlign: 'center' },
-  skeleton: { flex: 1, justifyContent: 'flex-end', gap: 10, paddingHorizontal: 16, paddingBottom: 16 },
-  composer: { flexDirection: 'row', alignItems: 'flex-end', gap: 6, padding: 6, marginHorizontal: 12, marginTop: 6, marginBottom: 8, borderRadius: 28, backgroundColor: Colors.field, borderWidth: 1.5, borderColor: Colors.hairline },
+  skeleton: { flex: 1, justifyContent: 'flex-end', gap: 10, paddingHorizontal: 16, paddingBottom: 16, backgroundColor: Colors.field },
+  composerBar: { backgroundColor: Colors.white, borderTopWidth: 1.5, borderTopColor: Colors.hairline, paddingHorizontal: 16, paddingTop: 8, paddingBottom: 8 },
+  composer: { flexDirection: 'row', alignItems: 'flex-end', gap: 6, padding: 6, borderRadius: 28, backgroundColor: Colors.field, borderWidth: 1.5, borderColor: Colors.hairline },
   input: { flex: 1, minHeight: 44, maxHeight: 120, paddingHorizontal: 12, paddingTop: 11, paddingBottom: 11, fontFamily: Fonts.body, fontSize: 16, color: Colors.ink },
   send: { width: 44, height: 44, borderRadius: 22, backgroundColor: Colors.ink, alignItems: 'center', justifyContent: 'center' },
 });

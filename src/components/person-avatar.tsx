@@ -16,9 +16,11 @@ type Props = {
   selected?: boolean;
   /** The circle colour behind initials, when not the default. */
   color?: string;
+  /** A thin outline, so an initials circle still shows on a grey card. */
+  ring?: boolean;
 };
 
-export function PersonAvatar({ peer, name, isCoach, size = 48, selected, color }: Props) {
+export function PersonAvatar({ peer, name, isCoach, size = 48, selected, color, ring }: Props) {
   const photo = useAvatar(peer);
   return (
     <View
@@ -27,6 +29,7 @@ export function PersonAvatar({ peer, name, isCoach, size = 48, selected, color }
       style={[
         styles.circle,
         { width: size, height: size, borderRadius: size / 2, backgroundColor: color ?? (isCoach ? Colors.gold : Colors.pill) },
+        ring && styles.ring,
         selected && styles.selected,
       ]}>
       <Text maxFontSizeMultiplier={1.2} style={[styles.text, { fontSize: Math.round(size * 0.36) }]}>{initials(name)}</Text>
@@ -46,6 +49,7 @@ export function PersonAvatar({ peer, name, isCoach, size = 48, selected, color }
 
 const styles = StyleSheet.create({
   circle: { alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  ring: { borderWidth: 1.5, borderColor: Colors.hairline },
   selected: { borderWidth: 2, borderColor: Colors.ink },
   text: { fontFamily: Fonts.section, letterSpacing: -0.3, color: Colors.ink },
 });
