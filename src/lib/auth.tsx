@@ -1,4 +1,8 @@
+import * as Linking from 'expo-linking';
 import { createContext, use, useEffect, useRef, useState, type PropsWithChildren } from 'react';
+import { Alert } from 'react-native';
+
+import { parseAuthLink } from './auth-link';
 
 import { clearMemberData } from './store';
 import { forgetPushToken } from './notifications';
@@ -29,6 +33,10 @@ type Auth = {
   clearExpired: () => void;
   /** Emails a link to choose a new password. Says nothing about whether the email has an account. */
   resetPassword: (email: string) => Promise<void>;
+  /** True after a reset-password link opened the app: the person chooses a new password before anything else. */
+  recovering: boolean;
+  /** Ends the reset, after the new password is saved. */
+  finishRecovery: () => void;
   signOut: () => Promise<void>;
   changePassword: (password: string) => Promise<void>;
   deleteAccount: () => Promise<void>;
@@ -57,6 +65,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
   const [user, setUser] = useState<User | null>(readDemoUser);
   const [loading, setLoading] = useState(Boolean(supabase));
   const [expired, setExpired] = useState(false);
+  const [recovering, setRecovering] = useState(false);
   const signedIn = useRef(false);
   const leaving = useRef(false);
 
@@ -79,6 +88,35 @@ export function AuthProvider({ children }: PropsWithChildren) {
     return () => data.subscription.unsubscribe();
   }, []);
 
+  // Links in Supabase emails (reset password, confirm email) open the app with the session in the
+  // link. Without this the link only shows a blank page.
+  useEffect(() => {
+    const client = supabase;
+    if (!client) return;
+    const handled = new Set<string>();
+    const open = async (url: string | null) => {
+      if (!url || handled.has(url)) return;
+      const link = parseAuthLink(url);
+      if (link.kind === 'none') return;
+      handled.add(url);
+      if (link.kind === 'error') {
+        Alert.alert('This link can’t be used', link.message);
+        return;
+      }
+      // Set first, so the app goes straight to the new-password screen once the session is in.
+      if (link.type === 'recovery') setRecovering(true);
+      const { error } = await client.auth.setSession({ access_token: link.accessToken, refresh_token: link.refreshToken });
+      if (error) {
+        setRecovering(false);
+        Alert.alert('This link can’t be used', 'This link has expired or has already been used. Please request a new one.');
+        return;
+      }
+    };
+    Linking.getInitialURL().then(open).catch(() => undefined);
+    const sub = Linking.addEventListener('url', ({ url }) => void open(url));
+    return () => sub.remove();
+  }, []);
+
   function startDemo(name: string) {
     localStorage.setItem(DEMO_USER, name);
     setUser({ id: 'demo', name });
@@ -95,6 +133,8 @@ export function AuthProvider({ children }: PropsWithChildren) {
     demo,
     expired,
     clearExpired: () => setExpired(false),
+    recovering,
+    finishRecovery: () => setRecovering(false),
     async signIn(email, password) {
       if (demo) return startDemo('Jamie');
       const { error } = await requireClient().auth.signInWithPassword({ email: email.trim(), password });
@@ -109,6 +149,8 @@ export function AuthProvider({ children }: PropsWithChildren) {
         email: input.email.trim(),
         password: input.password,
         options: {
+          // The confirmation link opens the app and signs the person in.
+          emailRedirectTo: Linking.createURL('/'),
           data: {
             display_name: input.name.trim(),
             date_of_birth: input.dateOfBirth,
@@ -122,12 +164,16 @@ export function AuthProvider({ children }: PropsWithChildren) {
     },
     async resetPassword(email) {
       if (demo) return;
-      const { error } = await requireClient().auth.resetPasswordForEmail(email.trim());
+      // The link opens the app on the screen to choose a new password. This address must be in
+      // Supabase's Redirect URLs (Authentication, URL Configuration), or Supabase sends people to
+      // the Site URL instead.
+      const { error } = await requireClient().auth.resetPasswordForEmail(email.trim(), { redirectTo: Linking.createURL('reset-password') });
       if (error) throw error;
     },
     async signOut() {
       if (demo) return endDemo();
       leaving.current = true;
+      setRecovering(false);
       await forgetPushToken(requireClient());
       const { error } = await requireClient().auth.signOut();
       if (error) throw error;
