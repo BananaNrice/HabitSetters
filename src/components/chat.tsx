@@ -276,7 +276,8 @@ const styles = StyleSheet.create({
   reportBar: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 48, paddingHorizontal: 16, borderRadius: 20, backgroundColor: Colors.butter, marginTop: 14 },
   reportBarText: { fontFamily: Fonts.medium, fontSize: 14, color: Colors.ink },
   reportBarAction: { fontFamily: Fonts.strong, fontSize: 14, color: Colors.ink },
-  unreadDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: Colors.gold },
+  // A black edge keeps the soft yellow dot visible on the grey switch.
+  unreadDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: Colors.gold, borderWidth: 1.5, borderColor: Colors.ink },
   // The plus sits in the same column as the photos below, so "New message" lines up with the names.
   newChat: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, marginBottom: 4 },
   newIcon: { width: 40, height: 40, borderRadius: 20, marginHorizontal: 6, backgroundColor: Colors.ink, alignItems: 'center', justifyContent: 'center' },

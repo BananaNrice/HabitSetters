@@ -6,8 +6,8 @@ Every screen, old or new, follows the Option D mockup. Build from the shared pie
 
 | Use | Token | Hex |
 | --- | --- | --- |
-| Main accent, Outer Set, welcome and reward | `gold` | #E9B936 |
-| Today's block, welcome slab | `sunshine` | #FFD33D |
+| Main accent, Outer Set, welcome and reward | `gold` | #F5DF91 |
+| Today's block, welcome slab | `sunshine` | #F5DF91 |
 | Reflect days | `butter` / `ochre` | #F4DC83 / #C8A449 |
 | Selected card | `butterTint` | #FFF6D9 |
 | Text, primary buttons, Inner Set accent | `ink` | #111111 |

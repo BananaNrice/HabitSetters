@@ -1,8 +1,9 @@
 // Option D palette from the "HABITSTACKERS App Mockup" canvas. See DESIGN.md.
 // Rule: words people need to read are always black on yellow.
 export const Colors = {
-  gold: '#E9B936',
-  sunshine: '#FFD33D',
+  // The brand yellow (Dec 20: softened to #F5DF91 at Jim's request). Black text on it reads well.
+  gold: '#F5DF91',
+  sunshine: '#F5DF91',
   honey: '#DDA52C',
   butter: '#F4DC83',
   butterTint: '#FFF6D9',
