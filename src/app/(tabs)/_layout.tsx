@@ -10,15 +10,19 @@ const ADMIN_PAGES = ['admin-today', 'admin-build', 'admin-content', 'admin-messa
 export default function TabsLayout() {
   const { adminView } = useViewMode();
   const segments: string[] = useSegments();
+  // This layout stays mounted under screens opened on top of the tabs (a chat, Reflection
+  // prompts, Chat reports). Those aren't tab pages, so they are left alone.
+  const inTabs = segments[0] === '(tabs)';
   const page = segments[1] ?? 'index';
   useNotifications();
 
-  // Keep each view on its own pages: switching views, or opening the app in the admin view, lands on the right one.
+  // Keep each view on its own tab pages: switching views, or opening the app in the admin view, lands on the right one.
   useEffect(() => {
+    if (!inTabs) return;
     const onAdminPage = ADMIN_PAGES.includes(page);
     if (adminView && !onAdminPage) router.replace('/admin-today');
     if (!adminView && onAdminPage) router.replace('/');
-  }, [adminView, page]);
+  }, [adminView, page, inTabs]);
 
   return (
     <Tabs screenOptions={{ headerShown: false }} tabBar={(props) => <NavBar {...props} />}>

@@ -368,3 +368,14 @@ test('nudge note starts friendly and refusals read plainly', () => {
   assert.match(nudgeProblem('Only the coach can send nudges'), /Only the coach/);
   assert.match(nudgeProblem('fetch failed'), /did not send/);
 });
+
+test('email links: a reset link signs in for a new password, an expired one says so', async () => {
+  const { parseAuthLink } = await import('../src/lib/auth-link');
+  assert.deepEqual(parseAuthLink('habitsetters://reset-password#access_token=a&expires_in=3600&refresh_token=r&token_type=bearer&type=recovery'), {
+    kind: 'session', accessToken: 'a', refreshToken: 'r', type: 'recovery',
+  });
+  assert.equal(parseAuthLink('habitsetters://reset-password#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired').kind, 'error');
+  assert.equal(parseAuthLink('habitsetters://reset-password?error_description=Something+else').kind, 'error');
+  assert.deepEqual(parseAuthLink('habitsetters://chat/coach'), { kind: 'none' });
+  assert.deepEqual(parseAuthLink(null), { kind: 'none' });
+});

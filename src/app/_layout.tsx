@@ -45,7 +45,7 @@ function MemberData() {
 }
 
 function Navigator() {
-  const { user, loading, expired, clearExpired, signOut } = useAuth();
+  const { user, loading, expired, clearExpired, signOut, recovering } = useAuth();
   const { data, loading: dataLoading } = useMemberData();
   const { all, current, loading: stacksLoading, membershipEnded, noMembership, removed } = useStacks();
   const { offline, retry, carryOn } = useOfflineAtStart();
@@ -86,13 +86,17 @@ function Navigator() {
 
   return (
     <Stack screenOptions={{ headerShown: false, animation: 'fade' }}>
+      {/* After a reset-password link, the new password comes first. */}
+      <Stack.Protected guard={!!user && recovering}>
+        <Stack.Screen name="reset-password" />
+      </Stack.Protected>
       <Stack.Protected guard={!user}>
         <Stack.Screen name="(auth)" />
       </Stack.Protected>
-      <Stack.Protected guard={!!user && !data.onboarded}>
+      <Stack.Protected guard={!!user && !recovering && !data.onboarded}>
         <Stack.Screen name="onboarding" />
       </Stack.Protected>
-      <Stack.Protected guard={!!user && data.onboarded}>
+      <Stack.Protected guard={!!user && !recovering && data.onboarded}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="journal" />
         <Stack.Screen name="calendar" />
