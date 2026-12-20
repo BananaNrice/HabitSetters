@@ -98,7 +98,7 @@ export function Field({ label, value, error, helper, ok, problem, strength, hide
 const styles = StyleSheet.create({
   label: { marginBottom: 5 },
   ring: { borderRadius: 19, padding: 3, margin: -3, borderWidth: 0 },
-  ringOn: { backgroundColor: 'rgba(233, 185, 54, 0.6)' },
+  ringOn: { backgroundColor: Colors.gold },
   input: { height: 52, borderRadius: 16, borderWidth: 1.5, borderColor: Colors.line, backgroundColor: Colors.field, paddingHorizontal: 16, fontFamily: Fonts.body, fontSize: 16, color: Colors.ink },
   multiline: { height: 104, paddingTop: 14, paddingBottom: 14, lineHeight: 24, textAlignVertical: 'top' },
   badge: { position: 'absolute', right: 17, top: 17, width: 24, height: 24, borderRadius: 12, backgroundColor: Colors.valid, alignItems: 'center', justifyContent: 'center' },
