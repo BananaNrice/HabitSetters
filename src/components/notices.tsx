@@ -6,7 +6,8 @@ import { JoinScreen } from '@/components/payment';
 import { StatusScreen } from '@/components/status-screen';
 import { Colors, Fonts, Type } from '@/constants/theme';
 import { useAuth } from '@/lib/auth';
-import { APPLE_SUBSCRIPTION_NOTE, APPLE_SUBSCRIPTIONS_URL, DELETE_ACCOUNT_WARNING } from '@/lib/legal-text';
+import { APPLE_SUBSCRIPTION_NOTE, APPLE_SUBSCRIPTIONS_URL, DELETE_ACCOUNT_TITLE, DELETE_ACCOUNT_WARNING, REMOVED_NOTICE } from '@/lib/legal-text';
+import { supportUrl } from '@/lib/support';
 
 /**
  * Delete my account, for the notices that show instead of the app. Apple requires that anyone who
@@ -17,7 +18,7 @@ function useDeleteAccount() {
   const remove = () =>
     deleteAccount().catch((e: unknown) => Alert.alert('Couldn’t delete your account', e instanceof Error ? e.message : 'Try again in a moment.'));
   return () =>
-    Alert.alert('Delete your account?', Platform.OS === 'ios' ? `${DELETE_ACCOUNT_WARNING}\n\n${APPLE_SUBSCRIPTION_NOTE}` : DELETE_ACCOUNT_WARNING, [
+    Alert.alert(DELETE_ACCOUNT_TITLE, Platform.OS === 'ios' ? `${DELETE_ACCOUNT_WARNING}\n\n${APPLE_SUBSCRIPTION_NOTE}` : DELETE_ACCOUNT_WARNING, [
       { text: 'Keep account', style: 'cancel' },
       ...(Platform.OS === 'ios' ? [{ text: 'Manage subscription', onPress: () => void Linking.openURL(APPLE_SUBSCRIPTIONS_URL).catch(() => undefined) }] : []),
       { text: 'Delete', style: 'destructive' as const, onPress: () => void remove() },
@@ -137,8 +138,34 @@ export function NoMembershipNotice({ onSignOut }: { onSignOut: () => void }) {
         { width: 220, left: 0, color: Colors.mist },
       ]}
       title="Join HabitSetters."
-      body="Your account is ready, but you don’t have a membership yet. Join to see your daily sets and be part of the community. If you were already a member, tell your coach which email you used."
+      body="Your account is ready, but you do not have a membership yet. Join to see your daily sets and be part of the community. If you were already a member, please contact us with the email address you used."
       primary={{ label: 'See membership', onPress: () => setJoining(true) }}
+      secondary={{ label: 'Log out', onPress: onSignOut }}
+      tertiary={{ label: 'Delete my account', onPress: askToDelete }}
+    />
+  );
+}
+
+/**
+ * Shown to a member the coach removed from the community. Removing a member doesn't cancel their
+ * Apple subscription (only they can), so this says how to cancel it and that refunds go through Apple.
+ */
+export function RemovedNotice({ onSignOut }: { onSignOut: () => void }) {
+  const askToDelete = useDeleteAccount();
+  const manage = () => void Linking.openURL(APPLE_SUBSCRIPTIONS_URL).catch(() => undefined);
+  const contact = () => void Linking.openURL(supportUrl('My HabitSetters access')).catch(() => undefined);
+  return (
+    <StatusScreen
+      label="Membership"
+      badge="lock"
+      pills={[
+        { width: 160, left: -14, color: Colors.mist, dashed: true },
+        { width: 190, left: 12, color: Colors.mist, dashed: true },
+        { width: 220, left: 0, color: Colors.mist },
+      ]}
+      title="Your access has ended."
+      body={REMOVED_NOTICE}
+      primary={Platform.OS === 'ios' ? { label: 'Manage subscription', onPress: manage } : { label: 'Contact us', onPress: contact }}
       secondary={{ label: 'Log out', onPress: onSignOut }}
       tertiary={{ label: 'Delete my account', onPress: askToDelete }}
     />

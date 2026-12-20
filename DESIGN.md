@@ -54,7 +54,9 @@ Pills for buttons and chips. Corners: inputs 16, option cards 20, task cards 22,
 Motion follows the phone's Reduce Motion setting (the Reanimated default; don't override it).
 
 ## Wording
-Only offer what works. Features that aren't built are left out or marked "coming soon". Privacy text follows the product decision: journals are private to the member, and Coach Cher can never read them. Only what a member shares to the feed is seen by others.
+Only offer what works. Features that aren't built are left out or marked "coming soon". Privacy text follows the product decision: journals are private to the member, and Coach Cher can never read them. Only what a member shares to the feed is seen by others. Chats between two members are private to them; Coach Cher sees only messages (and their photos or files) that a member reports.
+
+Tone (Coach Cher, Dec 20): legal text and system messages are professional, plain and short. Say Coach Cher is "notified", never "told". Canadian spelling: "practice" is the noun; avoid the verb "practise" in headings and labels.
 
 ## Before calling a screen done
 - Uses the shared pieces and tokens above

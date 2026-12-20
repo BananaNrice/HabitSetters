@@ -1,8 +1,8 @@
-// Join the stack (D-Payment) and Payment failed (D-PaymentFailed).
+// Join HabitSetters (D-Payment).
 // No card details are ever typed into this app. Membership is an Apple in-app subscription run
 // through RevenueCat (src/lib/purchases.ts), sold from our own screen with the App Store price.
-// Until a build switches payments on, the screen says the coach adds members, and never mentions
-// paying by card (Apple only allows its own payments for a digital membership).
+// A build without payments switched on (development only) says joining isn't available and never
+// mentions paying by card (Apple only allows its own payments for a digital membership).
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -22,16 +22,14 @@ import {
   type PurchasesPackage,
 } from '@/lib/purchases';
 import { useStacks } from '@/lib/stack-data';
+import { SUPPORT_EMAIL } from '@/lib/support';
 
 import { LegalDocument } from './legal-page';
-import { StatusScreen } from './status-screen';
 import { Button, Heading, Logo, Option, TopBar } from './ui';
 
 export function JoinScreen({ onBack }: { onBack: () => void }) {
-  const [failed, setFailed] = useState(false);
-  // Fixed for the whole build, so the hooks below always run in the same order.
+  // Fixed for the whole build.
   if (paymentsEnabled) return <AppleJoinScreen onBack={onBack} />;
-  if (failed) return <PaymentFailedScreen onTryAgain={() => setFailed(false)} onBack={onBack} />;
   return (
     <SafeAreaView style={styles.fill}>
       <View style={styles.page}>
@@ -41,13 +39,12 @@ export function JoinScreen({ onBack }: { onBack: () => void }) {
         </View>
 
         <View style={styles.note}>
-          <Text style={Type.title}>Your coach adds new members</Text>
-          <Text style={[Type.body, { marginTop: 4 }]}>Joining in the app isn’t available in this version.</Text>
+          <Text style={Type.title}>Membership is unavailable</Text>
+          <Text style={[Type.body, { marginTop: 4 }]}>Joining in the app is not available in this version. For help, please contact us at {SUPPORT_EMAIL}.</Text>
         </View>
 
         <View style={styles.footer}>
           <Button label="Back" onPress={onBack} />
-          {__DEV__ ? <Button label="Preview: payment failed" variant="text" onPress={() => setFailed(true)} /> : <View style={{ height: 44 }} />}
         </View>
       </View>
     </SafeAreaView>
@@ -61,10 +58,10 @@ const FALLBACK_MONTHLY = 'or $25 CAD per month';
 
 function PlanCard({ price = FALLBACK_YEARLY, per = 'CAD per year', also }: { price?: string; per?: string; also?: string }) {
   return (
-    <View accessible accessibilityLabel={`Founding member, November 2026 to December 2027, ${price} ${per}${also ? `, ${also}` : ''}`} style={styles.plan}>
+    <View accessible accessibilityLabel={`Membership, ${price} ${per}${also ? `, ${also}` : ''}. Renews automatically. Cancel at any time.`} style={styles.plan}>
       <View style={styles.flex}>
-        <Text style={styles.tag}>Founding member</Text>
-        <Text style={[Type.detail, { marginTop: 4 }]}>Nov 2026 to Dec 2027</Text>
+        <Text style={styles.tag}>Membership</Text>
+        <Text style={[Type.detail, { marginTop: 4 }]}>Renews automatically. Cancel at any time.</Text>
       </View>
       <View style={styles.price}>
         <Text style={styles.amount}>{price}</Text>
@@ -103,10 +100,14 @@ function AppleJoinScreen({ onBack }: { onBack: () => void }) {
     } catch (error) {
       const failure = purchaseFailure(error);
       if (failure === 'pending') {
-        Alert.alert('Waiting for approval', 'Apple is waiting for this purchase to be approved. Your membership starts once it is.');
+        // Apple holds some purchases until someone approves them, such as Ask to Buy in Family Sharing.
+        Alert.alert(
+          'Purchase pending approval',
+          'This purchase needs to be approved before it can be completed, for example by a family organizer through Apple’s Ask to Buy. You have not been charged yet. Your membership will start automatically once the purchase is approved.',
+        );
       } else if (failure === 'failed') {
         console.warn('Purchase failed', error);
-        Alert.alert('Payment didn’t finish', 'You haven’t been charged. Try again in a moment, or tap Restore purchases if you already paid.');
+        Alert.alert('Payment not completed', 'You have not been charged. Please try again, or tap Restore purchases if you have already paid.');
       }
     } finally {
       setBusy(null);
@@ -119,10 +120,10 @@ function AppleJoinScreen({ onBack }: { onBack: () => void }) {
     try {
       const found = await restoreMembership(userId);
       if (found) await unlock();
-      else Alert.alert('No membership found', 'This Apple account has no HabitSetters membership to restore.');
+      else Alert.alert('No membership found', 'There is no HabitSetters membership linked to this Apple account.');
     } catch (error) {
       console.warn('Restore failed', error);
-      Alert.alert('Couldn’t restore', 'Try again in a moment.');
+      Alert.alert('Unable to restore purchases', 'Please try again in a moment.');
     } finally {
       setBusy(null);
     }
@@ -138,7 +139,7 @@ function AppleJoinScreen({ onBack }: { onBack: () => void }) {
       <View style={styles.page}>
         <TopBar onBack={onBack} right={<Logo />} />
         <View style={styles.title}>
-          <Heading>{isMember ? 'You’re in.' : 'Join HabitSetters.'}</Heading>
+          <Heading>{isMember ? 'Welcome to HabitSetters.' : 'Join HabitSetters.'}</Heading>
         </View>
 
         {packages.length > 1 && !isMember ? (
@@ -165,17 +166,17 @@ function AppleJoinScreen({ onBack }: { onBack: () => void }) {
           {isMember ? (
             <>
               <Text style={Type.title}>Your membership is active</Text>
-              <Text style={[Type.body, { marginTop: 4 }]}>It can take a minute for everything to unlock. You can manage or cancel it in your Apple account settings.</Text>
+              <Text style={[Type.body, { marginTop: 4 }]}>It may take a moment for everything to unlock. You can manage or cancel your membership in your Apple account settings.</Text>
             </>
           ) : packageState === 'missing' || packageState === 'error' ? (
             <>
-              <Text style={Type.title}>Membership isn’t available right now</Text>
-              <Text style={[Type.body, { marginTop: 4 }]}>We couldn’t load the price from the App Store. Check your connection and try again.</Text>
+              <Text style={Type.title}>Membership is unavailable at the moment</Text>
+              <Text style={[Type.body, { marginTop: 4 }]}>We could not load the price from the App Store. Please check your connection and try again.</Text>
             </>
           ) : (
             <>
-              <Text style={Type.title}>You pay through Apple</Text>
-              <Text style={[Type.body, { marginTop: 4 }]}>We never see your card.</Text>
+              <Text style={Type.title}>Secure payment through Apple</Text>
+              <Text style={[Type.body, { marginTop: 4 }]}>Your payment is processed by Apple. We never see your card details.</Text>
             </>
           )}
         </View>
@@ -183,7 +184,7 @@ function AppleJoinScreen({ onBack }: { onBack: () => void }) {
         <View style={styles.footer}>
           {!isMember && price ? (
             <Text style={[Type.detail, styles.terms]}>
-              {price} per {period}. Your membership renews automatically each {period} until you cancel. Apple charges your account when you confirm. Cancel any time in your Apple account settings, at least 24 hours before it renews.
+              {price} per {period}. Your membership renews automatically each {period} until you cancel. Payment is charged to your Apple account when you confirm. You can cancel at any time in your Apple account settings, at least 24 hours before the renewal date.
             </Text>
           ) : null}
           {isMember ? (
@@ -244,35 +245,6 @@ function useMemberPackages(userId: string | null) {
   return { packages, state, retry };
 }
 
-export function PaymentFailedScreen({ onTryAgain, onBack, card, amount }: { onTryAgain: () => void; onBack: () => void; card?: string; amount?: string }) {
-  return (
-    <StatusScreen
-      label="Payment"
-      badge="alert"
-      pills={[
-        { width: 160, left: -14, color: Colors.gold, dashed: true },
-        { width: 190, left: 12, color: Colors.white, dashed: true },
-        { width: 220, left: 0, color: Colors.gold },
-      ]}
-      title="Payment didn’t go through."
-      body="Your card was declined, so you haven’t been charged. Your details are saved, so you can try again or use another card."
-      extra={
-        card ? (
-          <View style={styles.cardRow} accessible>
-            <View style={styles.flex}>
-              <Text style={Type.title}>{card}</Text>
-              <Text style={Type.detail}>Declined by your bank</Text>
-            </View>
-            {amount ? <Text style={Type.title}>{amount}</Text> : null}
-          </View>
-        ) : null
-      }
-      primary={{ label: 'Try again', onPress: onTryAgain }}
-      secondary={{ label: 'Use another card', onPress: onTryAgain }}
-    />
-  );
-}
-
 const styles = StyleSheet.create({
   fill: { flex: 1, backgroundColor: Colors.white },
   flex: { flex: 1 },
@@ -287,5 +259,4 @@ const styles = StyleSheet.create({
   terms: { paddingHorizontal: 8, marginBottom: 8 },
   plans: { marginTop: 16, gap: 10 },
   links: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8, paddingTop: 4 },
-  cardRow: { marginTop: 24, paddingVertical: 14, paddingHorizontal: 18, borderRadius: 20, backgroundColor: Colors.mist, flexDirection: 'row', alignItems: 'center', gap: 12 },
 });

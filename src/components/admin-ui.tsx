@@ -81,7 +81,7 @@ export function TaskLine({ when, title, onPress, onRemove }: { when: string; tit
   );
 }
 
-/** A date range such as "Dec 1 to 25 · practise". */
+/** A date range such as "Dec 1 to 25 · practice". */
 export function SchedulePill({ label, tone }: { label: string; tone: 'ink' | 'butter' }) {
   return <Text style={[styles.schedule, tone === 'ink' ? { backgroundColor: Colors.ink, color: Colors.white } : { backgroundColor: Colors.butter, color: Colors.ink }]}>{label}</Text>;
 }

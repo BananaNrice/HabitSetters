@@ -6,7 +6,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 
-import { ErrorNotice, MembershipEndedNotice, NoMembershipNotice, OfflineNotice, SessionNotice } from '@/components/notices';
+import { ErrorNotice, MembershipEndedNotice, NoMembershipNotice, OfflineNotice, RemovedNotice, SessionNotice } from '@/components/notices';
 import { AuthProvider, useAuth } from '@/lib/auth';
 import { useOfflineAtStart } from '@/lib/offline';
 import { totalStackedDays } from '@/lib/stack';
@@ -47,7 +47,7 @@ function MemberData() {
 function Navigator() {
   const { user, loading, expired, clearExpired, signOut } = useAuth();
   const { data, loading: dataLoading } = useMemberData();
-  const { all, current, loading: stacksLoading, membershipEnded, noMembership } = useStacks();
+  const { all, current, loading: stacksLoading, membershipEnded, noMembership, removed } = useStacks();
   const { offline, retry, carryOn } = useOfflineAtStart();
   const [fontsLoaded, fontError] = useFonts({
     Inter_400Regular,
@@ -73,6 +73,9 @@ function Navigator() {
     return <OfflineNotice saved={saved} onRetry={retry} onOpenToday={carryOn} />;
   }
   if (!user && expired) return <SessionNotice onLogin={clearExpired} />;
+  if (user && removed) {
+    return <RemovedNotice onSignOut={() => void signOut().catch(() => undefined)} />;
+  }
   if (user && data.onboarded && membershipEnded) {
     return <MembershipEndedNotice stacks={all.length} days={totalStackedDays(all, data.checkIns)} />;
   }

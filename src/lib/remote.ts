@@ -176,8 +176,14 @@ export async function applyOps(client: SupabaseClient, userId: string, ops: Op[]
   }
 }
 
-/** 'none' when the member has no membership row, 'ended' when it has run out, otherwise 'active'. */
-export async function loadMembershipState(client: SupabaseClient, userId: string, today: string): Promise<'none' | 'ended' | 'active'> {
+/**
+ * 'removed' when the coach removed the member from the community, 'none' when the member has no
+ * membership row, 'ended' when it has run out, otherwise 'active'.
+ */
+export async function loadMembershipState(client: SupabaseClient, userId: string, today: string): Promise<'removed' | 'none' | 'ended' | 'active'> {
+  // Before the 20261225 migration is applied this function doesn't exist yet: treat that as not removed.
+  const removed = await client.rpc('am_i_removed');
+  if (!removed.error && removed.data === true) return 'removed';
   const row = ok(await client.from('memberships').select('ends_on').eq('user_id', userId).maybeSingle()) as { ends_on: string } | null;
   if (!row) return 'none';
   return row.ends_on < today ? 'ended' : 'active';

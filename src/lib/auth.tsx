@@ -2,6 +2,8 @@ import { createContext, use, useEffect, useRef, useState, type PropsWithChildren
 
 import { clearMemberData } from './store';
 import { forgetPushToken } from './notifications';
+import { myChatFilePaths } from './chat';
+import { removeChatFiles, removeChatFolder } from './chat-files';
 import { deleteAllPhotos } from './photos';
 import { supabase } from './supabase';
 
@@ -141,8 +143,13 @@ export function AuthProvider({ children }: PropsWithChildren) {
         return endDemo();
       }
       const client = requireClient();
-      // Photo files are not removed with the account row, so delete them first.
-      if (user) await deleteAllPhotos(client, user.id);
+      // Photo and chat files are not removed with the account row, so delete them first. The chats
+      // go with the account, so the files in them go too, including ones the other person sent.
+      if (user) {
+        await deleteAllPhotos(client, user.id);
+        await removeChatFiles(client, await myChatFilePaths(client, user.id));
+        await removeChatFolder(client, user.id);
+      }
       const { error } = await client.rpc('delete_my_account');
       if (error) throw error;
       if (user) clearMemberData(user.id);

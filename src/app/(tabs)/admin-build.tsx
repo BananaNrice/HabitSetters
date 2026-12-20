@@ -174,7 +174,7 @@ export default function AdminBuild() {
       </View>
       <View style={styles.block}>
         <Text style={Type.title}>Schedule</Text>
-        <SchedulePill tone="ink" label={`${shortName} 1 to ${lastPractice} · practise`} />
+        <SchedulePill tone="ink" label={`${shortName} 1 to ${lastPractice} · practice`} />
         <SchedulePill tone="butter" label={`${shortName} ${lastPractice + 1} to ${lastDay} · reflect`} />
       </View>
       <View style={styles.block}>

@@ -7,7 +7,7 @@ import { PressableScale } from '@/components/pressable-scale';
 import { Button, Detail, Heading, Label, Logo, Screen, TopBar } from '@/components/ui';
 import { Colors, Type } from '@/constants/theme';
 import { useAuth } from '@/lib/auth';
-import { APPLE_SUBSCRIPTION_NOTE, APPLE_SUBSCRIPTIONS_URL, DELETE_ACCOUNT_WARNING } from '@/lib/legal-text';
+import { APPLE_SUBSCRIPTION_NOTE, APPLE_SUBSCRIPTIONS_URL, DELETE_ACCOUNT_TITLE, DELETE_ACCOUNT_WARNING } from '@/lib/legal-text';
 import { useMemberData } from '@/lib/store';
 import { supportUrl } from '@/lib/support';
 
@@ -21,7 +21,7 @@ export default function Privacy() {
 
   function remove() {
     setError('');
-    deleteAccount().catch((e) => setError(e instanceof Error ? e.message : 'Something went wrong'));
+    deleteAccount().catch((e) => setError(e instanceof Error ? e.message : 'Your account could not be deleted. Please try again.'));
   }
 
   return (
@@ -29,20 +29,20 @@ export default function Privacy() {
       <TopBar onBack={() => router.back()} right={<Logo size={40} />} />
       <View style={styles.title}>
         <Heading>Privacy and your data.</Heading>
-        <Text style={[Type.body, { marginTop: 8 }]}>You’re in control. Change these any time.</Text>
+        <Text style={[Type.body, { marginTop: 8 }]}>You can change these settings at any time.</Text>
       </View>
 
       <View style={[styles.box, { marginTop: 18 }]}>
         <Label style={styles.boxTitle}>Your choices</Label>
         <Choice
           title="Birthday greeting"
-          detail="Shares your day and month with Coach Cher."
+          detail="Shares your birthday (day and month only) with Coach Cher."
           value={data.birthdayGreeting}
           onChange={(v) => update((d) => ({ ...d, birthdayGreeting: v }))}
         />
         <Choice
           title="Email tips and news"
-          detail="You can unsubscribe from any email too."
+          detail="You can also unsubscribe from any email."
           value={data.emailNews}
           onChange={(v) => update((d) => ({ ...d, emailNews: v }))}
           last
@@ -60,7 +60,7 @@ export default function Privacy() {
 
       {confirming ? (
         <View accessibilityViewIsModal style={styles.confirm}>
-          <Text style={Type.section}>Delete your account?</Text>
+          <Text style={Type.section}>{DELETE_ACCOUNT_TITLE}</Text>
           <Detail style={{ color: Colors.text }}>
             {DELETE_ACCOUNT_WARNING}
           </Detail>

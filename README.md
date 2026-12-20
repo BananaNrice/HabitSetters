@@ -69,9 +69,13 @@ The build number goes up by itself on each build (`appVersionSource: remote`). B
 
 All screens follow the Option D mockup. See [DESIGN.md](DESIGN.md).
 
+## Photos and files in chats
+
+One-to-one chats (member to member, and member to coach) take a photo from the library or camera, or a file (PDF, Word, Excel, PowerPoint, text, CSV), up to 10 MB. Files go to the private `chat` Storage bucket in the sender's folder; see `supabase/migrations/20261225000000_chat_attachments.sql` for who can open them. Photos are re-saved as JPEG on the phone first, which drops location data. Code: `src/lib/chat-files.ts`, `src/components/chat-attachment.tsx`.
+
 ## Payments (off by default)
 
-Membership is an Apple in-app subscription run through RevenueCat, set up in `src/lib/purchases.ts` and shown from the Join screen. It stays off, and the app shows "coming soon", until both of these are in `.env.local` (or the EAS build's environment):
+Membership is an Apple in-app subscription run through RevenueCat, set up in `src/lib/purchases.ts` and shown from the Join screen. It stays off, and the Join screen says joining isn't available, until both of these are in `.env.local` (or the EAS build's environment):
 
 ```bash
 EXPO_PUBLIC_REVENUECAT_IOS_KEY=appl_...   # RevenueCat public App Store key, never the secret key

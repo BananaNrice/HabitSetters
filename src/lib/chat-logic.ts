@@ -25,14 +25,104 @@ export const isValidPeer = (peer: string) => peer === COACH_PEER || UUID.test(pe
 /** Which table a chat lives in. */
 export const usesCoachTable = (peer: Peer, iAmCoach: boolean) => iAmCoach || peer === COACH_PEER;
 
+/** A photo or file sent with a message. Stored in the private "chat" bucket. */
+export type ChatAttachment = {
+  /** The storage path, "<sender id>/<random>.<ext>". Empty while the file is still on this phone. */
+  path: string;
+  kind: 'photo' | 'file';
+  name: string;
+  type: string;
+  size: number;
+  /** The file on this phone, while it is still being sent. */
+  localUri?: string;
+};
+
 export type ChatMessage = {
   id: string;
   senderId: string;
   body: string;
   createdAt: string;
+  attachment?: ChatAttachment;
   /** Set while a message is on its way, or when it failed to send. */
   status?: 'sending' | 'failed';
 };
+
+// ---- Attachments ----
+
+/** The largest photo or file a chat takes, the same as the storage bucket's limit. */
+export const MAX_CHAT_FILE_BYTES = 10 * 1024 * 1024;
+
+/** The files a chat takes, by extension, besides photos (always sent as JPEG). */
+export const CHAT_FILE_TYPES: Record<string, string> = {
+  pdf: 'application/pdf',
+  doc: 'application/msword',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  xls: 'application/vnd.ms-excel',
+  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  ppt: 'application/vnd.ms-powerpoint',
+  pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  txt: 'text/plain',
+  csv: 'text/csv',
+  rtf: 'application/rtf',
+};
+
+const extensionOf = (name: string) => (name.includes('.') ? name.split('.').pop()!.toLowerCase() : '');
+
+/**
+ * Checks a file chosen to send. Returns its extension and type, or the reason it can't be sent.
+ * The type is decided by the extension, so the database's own check always agrees with it.
+ */
+export function checkChatFile(name: string, size: number | undefined): { ext: string; type: string } | { error: string } {
+  const ext = extensionOf(name);
+  const type = CHAT_FILE_TYPES[ext];
+  if (!type) return { error: 'You can send PDFs, Word, Excel, PowerPoint, text and CSV files.' };
+  if (size !== undefined && size > MAX_CHAT_FILE_BYTES) return { error: 'That file is over 10 MB. Please choose a smaller file.' };
+  if (size !== undefined && size < 1) return { error: 'That file is empty.' };
+  return { ext, type };
+}
+
+/** A file name that is safe to show and store: no folders, at most 200 characters, extension kept. */
+export function cleanFileName(name: string): string {
+  const base = (name.split(/[\\/]/).pop() ?? '').replace(/[\u0000-\u001f]/g, '').trim();
+  if (!base) return 'File';
+  if (base.length <= 200) return base;
+  const ext = extensionOf(base);
+  return ext ? `${base.slice(0, 199 - ext.length)}.${ext}` : base.slice(0, 200);
+}
+
+/** "240 KB", "3.4 MB". */
+export function fileSizeText(bytes: number): string {
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+/** The words shown for a message in the chat list when it has no text of its own. Matches chat_preview() in the database. */
+export function messagePreview(body: string, kind: string | null | undefined): string {
+  if (body.trim()) return body;
+  if (kind === 'photo') return 'Sent a photo';
+  if (kind === 'file') return 'Sent a file';
+  return body;
+}
+
+type AttachmentRow = {
+  attachment_path?: string | null;
+  attachment_kind?: string | null;
+  attachment_name?: string | null;
+  attachment_type?: string | null;
+  attachment_size?: number | null;
+};
+
+/** The attachment of a message row from the database, if it has one. */
+export function attachmentFromRow(row: AttachmentRow): ChatAttachment | undefined {
+  if (!row.attachment_path || (row.attachment_kind !== 'photo' && row.attachment_kind !== 'file')) return undefined;
+  return {
+    path: row.attachment_path,
+    kind: row.attachment_kind,
+    name: row.attachment_name ?? 'File',
+    type: row.attachment_type ?? '',
+    size: row.attachment_size ?? 0,
+  };
+}
 
 /**
  * True when the message shows on the signed-in person's side. On the coach side every coach's
