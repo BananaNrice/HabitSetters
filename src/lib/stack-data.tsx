@@ -19,6 +19,8 @@ type Stacks = {
   membershipEnded: boolean;
   /** True when the member has never had a membership (and is not a coach). */
   noMembership: boolean;
+  /** True when the coach removed this member from the community. */
+  removed: boolean;
   /** Loads the stacks again, after Cher saves a month. */
   reload: () => Promise<void>;
   findTask: (taskId: string) => Task | undefined;
@@ -30,17 +32,17 @@ const remote = (userId: string | null): userId is string => Boolean(supabase && 
 
 export function StackProvider({ userId, children }: PropsWithChildren<{ userId: string | null }>) {
   const today = useToday();
-  const [loaded, setLoaded] = useState<{ userId: string; all: MonthStack[]; isCoach: boolean; ended: boolean; none: boolean } | null>(null);
+  const [loaded, setLoaded] = useState<{ userId: string; all: MonthStack[]; isCoach: boolean; ended: boolean; none: boolean; removed: boolean } | null>(null);
 
   async function fetchAll(id: string) {
-    if (!supabase) return { all: [], isCoach: false, ended: false, none: false };
+    if (!supabase) return { all: [], isCoach: false, ended: false, none: false, removed: false };
     const todayKey = new Date().toLocaleDateString('en-CA');
     const [all, isCoach, state] = await Promise.all([
       loadStacks(supabase),
       loadIsCoach(supabase, id).catch(() => false),
       loadMembershipState(supabase, id, todayKey).catch(() => 'active' as const),
     ]);
-    return { all, isCoach, ended: state === 'ended' && !isCoach, none: state === 'none' && !isCoach };
+    return { all, isCoach, ended: state === 'ended' && !isCoach, none: state === 'none' && !isCoach, removed: state === 'removed' && !isCoach };
   }
 
   useEffect(() => {
@@ -50,7 +52,7 @@ export function StackProvider({ userId, children }: PropsWithChildren<{ userId: 
       .then((result) => !cancelled && setLoaded({ userId, ...result }))
       .catch((error: unknown) => {
         console.warn('Could not load stacks', error);
-        if (!cancelled) setLoaded({ userId, all: [], isCoach: false, ended: false, none: false });
+        if (!cancelled) setLoaded({ userId, all: [], isCoach: false, ended: false, none: false, removed: false });
       });
     return () => {
       cancelled = true;
@@ -79,6 +81,7 @@ export function StackProvider({ userId, children }: PropsWithChildren<{ userId: 
     isCoach: !demo && loaded?.userId === userId ? loaded.isCoach : false,
     membershipEnded: !demo && loaded?.userId === userId ? loaded.ended : false,
     noMembership: !demo && loaded?.userId === userId ? loaded.none : false,
+    removed: !demo && loaded?.userId === userId ? loaded.removed : false,
     reload,
     findTask: (taskId) => all.flatMap((s) => s.tasks).find((t) => t.id === taskId),
   };

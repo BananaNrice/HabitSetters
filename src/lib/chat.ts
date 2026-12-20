@@ -5,8 +5,10 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 import {
-  COACH_PEER, isUnread, isValidPeer, threadKey, usesCoachTable, type ChatMessage, type InboxRow, type Peer,
+  attachmentFromRow, COACH_PEER, isUnread, isValidPeer, messagePreview, threadKey, usesCoachTable,
+  type ChatAttachment, type ChatMessage, type InboxRow, type Peer,
 } from './chat-logic';
+import { CHAT_BUCKET } from './chat-files';
 
 export type Announcement = { id: string; body: string; createdAt: string };
 
@@ -61,7 +63,7 @@ export async function loadInbox(client: SupabaseClient, me: string, iAmCoach: bo
 
   const [chats, coachLast, reads] = await Promise.all([
     client.rpc('member_conversations'),
-    client.from('direct_messages').select('sender_id, body, created_at').eq('member_id', me).order('created_at', { ascending: false }).limit(1),
+    client.from('direct_messages').select('sender_id, body, attachment_kind, created_at').eq('member_id', me).order('created_at', { ascending: false }).limit(1),
     myReads(client, me),
   ]);
   const rows: InboxRow[] = ((ok(chats) ?? []) as { other_id: string; other_name: string; last_body: string; last_at: string; last_from_me: boolean }[]).map((r) => ({
@@ -73,14 +75,14 @@ export async function loadInbox(client: SupabaseClient, me: string, iAmCoach: bo
     lastFromMe: r.last_from_me,
     unread: isUnread({ at: r.last_at, fromMe: r.last_from_me }, reads.get(threadKey(me, r.other_id, false))),
   }));
-  const coach = ((ok(coachLast) ?? []) as { sender_id: string; body: string; created_at: string }[])[0];
+  const coach = ((ok(coachLast) ?? []) as { sender_id: string; body: string; attachment_kind: string | null; created_at: string }[])[0];
   if (coach) {
     const fromMe = coach.sender_id === me;
     rows.push({
       peer: COACH_PEER,
       name: 'Coach',
       isCoach: true,
-      last: coach.body,
+      last: messagePreview(coach.body, coach.attachment_kind),
       lastAt: coach.created_at,
       lastFromMe: fromMe,
       unread: isUnread({ at: coach.created_at, fromMe }, reads.get(threadKey(me, COACH_PEER, false))),
@@ -101,44 +103,100 @@ export async function loadPeople(client: SupabaseClient, me: string, iAmCoach: b
   return people.filter((p, i) => !p.isCoach || people.findIndex((q) => q.isCoach) === i);
 }
 
+const MESSAGE_COLUMNS = 'id, sender_id, body, created_at, attachment_path, attachment_kind, attachment_name, attachment_type, attachment_size';
+
+type MessageRow = {
+  id: string;
+  sender_id: string;
+  body: string;
+  created_at: string;
+  attachment_path: string | null;
+  attachment_kind: string | null;
+  attachment_name: string | null;
+  attachment_type: string | null;
+  attachment_size: number | null;
+};
+
+const toMessage = (r: MessageRow): ChatMessage => ({ id: r.id, senderId: r.sender_id, body: r.body, createdAt: r.created_at, attachment: attachmentFromRow(r) });
+
 /** The messages of one chat, newest first. */
 export async function loadConversation(client: SupabaseClient, me: string, peer: Peer, iAmCoach: boolean): Promise<ChatMessage[]> {
-  type Row = { id: string; sender_id: string; body: string; created_at: string };
   if (!isValidPeer(peer) || (iAmCoach && peer === COACH_PEER)) throw new Error('Unknown chat');
-  let rows: Row[] | null;
+  let rows: MessageRow[] | null;
   if (usesCoachTable(peer, iAmCoach)) {
     const member = iAmCoach ? peer : me;
-    rows = ok(await client.from('direct_messages').select('id, sender_id, body, created_at').eq('member_id', member).order('created_at', { ascending: false }).limit(300)) as Row[] | null;
+    rows = ok(await client.from('direct_messages').select(MESSAGE_COLUMNS).eq('member_id', member).order('created_at', { ascending: false }).limit(300)) as MessageRow[] | null;
   } else {
     rows = ok(
       await client
         .from('member_messages')
-        .select('id, sender_id, body, created_at')
+        .select(MESSAGE_COLUMNS)
         .or(`and(sender_id.eq.${me},recipient_id.eq.${peer}),and(sender_id.eq.${peer},recipient_id.eq.${me})`)
         .order('created_at', { ascending: false })
         .limit(300),
-    ) as Row[] | null;
+    ) as MessageRow[] | null;
   }
-  return (rows ?? []).map((r) => ({ id: r.id, senderId: r.sender_id, body: r.body, createdAt: r.created_at }));
+  return (rows ?? []).map(toMessage);
 }
 
-/** Sends a message and returns the new message as the server saved it. */
-export async function sendChatMessage(client: SupabaseClient, me: string, peer: Peer, iAmCoach: boolean, body: string): Promise<ChatMessage> {
+/**
+ * Sends a message and returns the new message as the server saved it. An attachment must already
+ * be uploaded (see uploadChatAttachment), so its path is set.
+ */
+export async function sendChatMessage(
+  client: SupabaseClient,
+  me: string,
+  peer: Peer,
+  iAmCoach: boolean,
+  body: string,
+  attachment?: ChatAttachment,
+): Promise<ChatMessage> {
   if (!isValidPeer(peer) || (iAmCoach && peer === COACH_PEER)) throw new Error('Unknown chat');
+  const file = attachment?.path
+    ? { attachment_path: attachment.path, attachment_kind: attachment.kind, attachment_name: attachment.name, attachment_type: attachment.type, attachment_size: attachment.size }
+    : null;
   if (usesCoachTable(peer, iAmCoach)) {
     const member = iAmCoach ? peer : me;
-    const row = ok(await client.from('direct_messages').insert({ member_id: member, body }).select('id, sender_id, body, created_at').single()) as {
-      id: string; sender_id: string; body: string; created_at: string;
-    };
-    return { id: row.id, senderId: row.sender_id, body: row.body, createdAt: row.created_at };
+    const row = ok(await client.from('direct_messages').insert({ member_id: member, body, ...file }).select(MESSAGE_COLUMNS).single()) as MessageRow;
+    return toMessage(row);
   }
-  const id = ok(await client.rpc('send_member_message', { recipient: peer, message: body })) as string;
-  return { id, senderId: me, body: body.trim(), createdAt: new Date().toISOString() };
+  const id = ok(
+    await client.rpc(
+      'send_member_message',
+      file
+        ? {
+            recipient: peer,
+            message: body,
+            file_path: file.attachment_path,
+            file_kind: file.attachment_kind,
+            file_name: file.attachment_name,
+            file_type: file.attachment_type,
+            file_size: file.attachment_size,
+          }
+        : { recipient: peer, message: body },
+    ),
+  ) as string;
+  return { id, senderId: me, body: body.trim(), createdAt: new Date().toISOString(), attachment: attachment ? { ...attachment, localUri: undefined } : undefined };
 }
 
-export async function deleteChatMessage(client: SupabaseClient, peer: Peer, iAmCoach: boolean, id: string) {
+/** Deletes one of your messages, and its photo or file. */
+export async function deleteChatMessage(client: SupabaseClient, peer: Peer, iAmCoach: boolean, message: { id: string; attachment?: ChatAttachment }) {
   const table = usesCoachTable(peer, iAmCoach) ? 'direct_messages' : 'member_messages';
-  ok(await client.from(table).delete().eq('id', id).select('id'));
+  ok(await client.from(table).delete().eq('id', message.id).select('id'));
+  if (message.attachment?.path) await client.storage.from(CHAT_BUCKET).remove([message.attachment.path]).catch(() => undefined);
+}
+
+/**
+ * Every chat file in the signed-in person's chats, sent or received. Used before an account is
+ * deleted: the chats go with the account, so their files are removed too.
+ */
+export async function myChatFilePaths(client: SupabaseClient, me: string): Promise<string[]> {
+  const [members, coach] = await Promise.all([
+    client.from('member_messages').select('attachment_path').not('attachment_path', 'is', null).or(`sender_id.eq.${me},recipient_id.eq.${me}`),
+    client.from('direct_messages').select('attachment_path').not('attachment_path', 'is', null).eq('member_id', me),
+  ]);
+  const rows = [...((ok(members) ?? []) as { attachment_path: string }[]), ...((ok(coach) ?? []) as { attachment_path: string }[])];
+  return rows.map((r) => r.attachment_path);
 }
 
 export async function markChatRead(client: SupabaseClient, thread: string) {

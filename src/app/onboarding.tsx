@@ -14,8 +14,8 @@ import { useStacks } from '@/lib/stack-data';
 import { useMemberData } from '@/lib/store';
 
 const HOW = [
-  { title: 'One habit a month.', line: 'Each month we focus on one simple habit. Practise it for 25 days, then take 5 days to reflect, celebrate and reset.' },
-  { title: 'The Inner Set.', line: 'The habit you practise for yourself. It helps you care for and strengthen your mind, body or spirit.', words: ['Mind', 'Body', 'Spirit'], color: Colors.ink, text: Colors.white },
+  { title: 'One habit a month.', line: 'Each month we focus on one simple habit: 25 days of practice, then 5 days to reflect, celebrate and reset.' },
+  { title: 'The Inner Set.', line: 'The habit you build for yourself. It helps you care for and strengthen your mind, body or spirit.', words: ['Mind', 'Body', 'Spirit'], color: Colors.ink, text: Colors.white },
   { title: 'The Outer Set.', line: 'How you bring what you’re learning into the world. Each day, one intentional action that supports, encourages or connects with someone else.', words: ['Support', 'Encourage', 'Connect'], color: Colors.gold, text: Colors.ink },
 ];
 
@@ -70,7 +70,7 @@ export default function Onboarding() {
                     </View>
                   ))}
                 </View>
-                <Text style={Type.small}>■ 25 days practise    <Text style={{ color: Colors.honey }}>■</Text> 5 days reflect</Text>
+                <Text style={Type.small}>■ 25 days practice    <Text style={{ color: Colors.honey }}>■</Text> 5 days reflect</Text>
               </>
             )}
           </View>
@@ -137,7 +137,7 @@ export default function Onboarding() {
           </View>
           <View style={styles.note}>
             <Icon name="lock" size={18} color={Colors.muted} />
-            <Detail style={styles.flex}>Only you and Coach Cher can see this. You can change it any time on your profile.</Detail>
+            <Detail style={styles.flex}>Only you and Coach Cher can see this. You can change it at any time on your profile.</Detail>
           </View>
         </View>
         <Footer>

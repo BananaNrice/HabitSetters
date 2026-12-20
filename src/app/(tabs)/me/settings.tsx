@@ -68,7 +68,7 @@ export default function Settings() {
         <Text accessibilityRole="header" style={styles.group}>Membership</Text>
         <PressableScale accessibilityRole="button" onPress={() => router.push('/payment')} style={styles.membership}>
           <Text style={[Type.title, styles.flex]}>Payment and membership</Text>
-          {paymentsEnabled ? null : <Text style={[Type.detail, { color: Colors.ink }]}>Coming soon</Text>}
+          {paymentsEnabled ? null : <Text style={[Type.detail, { color: Colors.ink }]}>Not available</Text>}
         </PressableScale>
       </Rise>
       {isCoach ? (

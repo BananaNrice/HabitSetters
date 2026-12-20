@@ -152,17 +152,17 @@ export function Feed({ coach }: { coach: boolean }) {
       buttons.push({
         text: 'Report this post',
         onPress: () =>
-          Alert.alert('Report this post?', 'Your coach will be told and will look at it. They will not see that it was you.', [
+          Alert.alert('Report this post?', 'Coach Cher will be notified and will review this post. Your name will not be shared with her.', [
             { text: 'Cancel', style: 'cancel' },
             {
               text: 'Report',
               onPress: async () => {
                 try {
                   await reportPost(supabase!, post.id);
-                  Alert.alert('Thank you', 'Your coach has been told and will look at this post.');
+                  Alert.alert('Report sent', 'Thank you. Coach Cher has been notified and will review this post.');
                   refresh();
                 } catch {
-                  setProblem('Could not send that report. Try again.');
+                  setProblem('Your report could not be sent. Please try again.');
                 }
               },
             },
@@ -175,7 +175,7 @@ export function Feed({ coach }: { coach: boolean }) {
         text: `Block ${first}`,
         style: 'destructive',
         onPress: () =>
-          Alert.alert(`Block ${post.authorName}?`, 'You will no longer see their posts. They are not told. You can unblock them in Settings.', [
+          Alert.alert(`Block ${post.authorName}?`, 'You will no longer see their posts, and neither of you will be able to message the other. They will not be notified. You can unblock them at any time in Settings.', [
             { text: 'Cancel', style: 'cancel' },
             {
               text: 'Block',

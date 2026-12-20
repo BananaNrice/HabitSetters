@@ -1,10 +1,12 @@
 // Coach only: reports from private chats between members. The coach can't read those chats, so
-// each report shows the copy of the messages the member chose to share when they reported.
+// each report shows the copy of the messages the member chose to share when they reported, with
+// any photo or file in them.
 // The coach can delete the reported messages, remove the member from the community, or dismiss.
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Alert, StyleSheet, Text, View } from 'react-native';
 
+import { ChatAttachmentView } from '@/components/chat-attachment';
 import { SkeletonGroup, SkeletonRow } from '@/components/skeleton';
 import { Button, Detail, Heading, Logo, Screen, TopBar } from '@/components/ui';
 import { Colors, Fonts, Type } from '@/constants/theme';
@@ -49,9 +51,9 @@ export default function ChatReports() {
   }
 
   function deleteMessages(r: ChatReport) {
-    Alert.alert('Delete these messages?', 'They disappear from the chat for both members. The report is closed.', [
+    Alert.alert('Delete these messages?', 'The messages and any photos or files in them will be deleted from the chat for both members, and the report will be closed.', [
       { text: 'Cancel', style: 'cancel' },
-      { text: 'Delete', style: 'destructive', onPress: () => void act(r.id, () => removeReportedMessages(supabase!, r.id), 'Could not delete those messages.') },
+      { text: 'Delete', style: 'destructive', onPress: () => void act(r.id, () => removeReportedMessages(supabase!, r), 'Could not delete those messages.') },
     ]);
   }
 
@@ -84,7 +86,7 @@ export default function ChatReports() {
       <View style={styles.title}>
         <Heading>Reported chats.</Heading>
         <Text style={[Type.body, { marginTop: 8 }]}>
-          A member shared these messages when they reported them. You are not told who reported. Try to act within 24 hours.
+          A member shared these messages, with any photos or files, when they reported them. The name of the member who reported is not shown. Please review each report within 24 hours.
         </Text>
       </View>
 
@@ -110,11 +112,12 @@ export default function ChatReports() {
               {r.reason ? <Text style={[Type.body, styles.reason]}>“{r.reason}”</Text> : null}
               <View style={styles.messages}>
                 {r.messages.length === 0 ? (
-                  <Text style={Type.detail}>No messages were included. The messages may have been deleted.</Text>
+                  <Text style={Type.detail}>No messages were included. They may have been deleted.</Text>
                 ) : (
                   r.messages.map((m) => (
                     <View key={m.id} style={styles.bubble}>
-                      <Text style={styles.bubbleText} selectable>{m.body}</Text>
+                      {m.attachment ? <ChatAttachmentView attachment={m.attachment} from={first} /> : null}
+                      {m.body.trim() ? <Text style={styles.bubbleText} selectable>{m.body}</Text> : null}
                       <Text style={styles.meta}>{dayLine(m.at)} · {clockTime(m.at)}</Text>
                     </View>
                   ))
@@ -143,7 +146,7 @@ const styles = StyleSheet.create({
   card: { padding: 16, borderRadius: 20, backgroundColor: Colors.mist, gap: 4 },
   reason: { marginTop: 6 },
   messages: { marginTop: 10, gap: 6 },
-  bubble: { alignSelf: 'flex-start', maxWidth: '90%', paddingVertical: 10, paddingHorizontal: 14, borderRadius: 18, backgroundColor: Colors.white },
+  bubble: { alignSelf: 'flex-start', maxWidth: '90%', paddingVertical: 10, paddingHorizontal: 14, borderRadius: 18, backgroundColor: Colors.white, gap: 6 },
   bubbleText: { fontFamily: Fonts.body, fontSize: 16, lineHeight: 22, color: Colors.ink },
   meta: { fontFamily: Fonts.medium, fontSize: 12, color: Colors.muted, marginTop: 4 },
   actions: { marginTop: 10, gap: 4 },

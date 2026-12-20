@@ -464,6 +464,79 @@ test('chat reports: a member reports what was sent to them, only the coach sees 
   await db.exec(`delete from auth.users where id in ('${R1}', '${R2}', '${R3}')`);
 });
 
+test('chat attachments: only the two people open a file, the coach only once it is reported', async () => {
+  const [T1, T2, T3] = ['00000000-0000-0000-0000-00000000005a', '00000000-0000-0000-0000-00000000005b', '00000000-0000-0000-0000-00000000005c'];
+  for (const [id, name] of [[T1, 'File One'], [T2, 'File Two'], [T3, 'File Three']]) {
+    await signUp(id, name, '1990-08-08');
+    await db.exec(`insert into public.memberships values ('${id}', current_date - 1, current_date + 365)`);
+  }
+  const photo = `${T2}/abcdef123456.jpg`;
+  const pdf = `${T2}/pdf0000000001.pdf`;
+  const send = (to: string, body: string, path: string | null, kind: string | null, name: string | null, type: string | null, size: number | null) =>
+    db.query<{ id: string }>('select public.send_member_message($1, $2, $3, $4, $5, $6, $7) as id', [to, body, path, kind, name, type, size]);
+
+  const photoId = await as(T2, async () => {
+    // Files go only into your own folder.
+    await db.query(`insert into storage.objects (bucket_id, name) values ('chat', $1), ('chat', $2)`, [photo, pdf]);
+    await assert.rejects(db.query(`insert into storage.objects (bucket_id, name) values ('chat', $1)`, [`${T1}/zzzzzz999999.jpg`]));
+    // A photo with no words, and a PDF with words.
+    const id = (await send(T1, '', photo, 'photo', 'photo.jpg', 'image/jpeg', 120000)).rows[0].id;
+    await send(T1, 'the plan', pdf, 'file', 'Plan.pdf', 'application/pdf', 300000);
+    // Not someone else's file, not a type we don't take, not over 10 MB, not empty.
+    await assert.rejects(send(T1, '', `${T1}/stolen000001.jpg`, 'photo', 'x.jpg', 'image/jpeg', 100));
+    await assert.rejects(send(T1, '', `${T2}/script000001.exe`, 'file', 'x.exe', 'application/octet-stream', 100));
+    await assert.rejects(send(T1, '', `${T2}/big000000001.pdf`, 'file', 'big.pdf', 'application/pdf', 10485761));
+    await assert.rejects(send(T1, '   ', null, null, null, null, null));
+    // The same file can't go into a second message.
+    await assert.rejects(send(T3, '', photo, 'photo', 'photo.jpg', 'image/jpeg', 120000));
+    return id;
+  });
+
+  await as(T1, async () => {
+    assert.equal(await count(`select 1 from storage.objects where bucket_id = 'chat' and name in ('${photo}', '${pdf}')`), 2);
+    const chats = (await db.query<{ last_body: string }>(`select last_body from public.member_conversations() where other_id = '${T2}'`)).rows;
+    assert.deepEqual(chats.map((c) => c.last_body), ['the plan']);
+  });
+  await as(T3, async () => assert.equal(await count(`select 1 from storage.objects where bucket_id = 'chat'`), 0));
+  await as(COACH, async () => assert.equal(await count(`select 1 from storage.objects where bucket_id = 'chat' and name = '${photo}'`), 0));
+
+  // Once T1 reports the photo, the coach can open it, and only that one.
+  await as(T1, () => db.query('select public.report_member_chat($1, $2)', [T2, photoId]));
+  await as(COACH, async () => {
+    assert.equal(await count(`select 1 from storage.objects where bucket_id = 'chat' and name = '${photo}'`), 1);
+    assert.equal(await count(`select 1 from storage.objects where bucket_id = 'chat' and name = '${pdf}'`), 0);
+    const report = (await db.query<{ messages: { attachment_path: string; attachment_kind: string }[] }>(`select messages from public.load_chat_reports() where reported_id = '${T2}'`)).rows[0];
+    assert.equal(report.messages[0].attachment_path, photo);
+    assert.equal(report.messages[0].attachment_kind, 'photo');
+  });
+
+  // The coach chat takes attachments too: the member and the coach open them, nobody else.
+  const coachFile = `${T3}/coachfile0001.pdf`;
+  await as(T3, async () => {
+    await db.query(`insert into storage.objects (bucket_id, name) values ('chat', $1)`, [coachFile]);
+    await db.query(`insert into public.direct_messages (member_id, body, attachment_path, attachment_kind, attachment_name, attachment_type, attachment_size) values ($1, '', $2, 'file', 'Notes.pdf', 'application/pdf', 5000)`, [T3, coachFile]);
+  });
+  await as(COACH, async () => {
+    assert.equal(await count(`select 1 from storage.objects where name = '${coachFile}'`), 1);
+    const inbox = (await db.query<{ last_body: string }>(`select last_body from public.coach_inbox() where member_id = '${T3}'`)).rows;
+    assert.deepEqual(inbox.map((r) => r.last_body), ['Sent a file']);
+  });
+  await as(T1, async () => assert.equal(await count(`select 1 from storage.objects where name = '${coachFile}'`), 0));
+
+  // Removing T2 deletes the messages they sent; the coach can then clear their left-over files.
+  await as(COACH, async () => {
+    await db.query('select public.remove_member($1)', [T2]);
+    assert.equal(await count(`select 1 from storage.objects where bucket_id = 'chat' and name = '${pdf}'`), 1);
+    await db.query(`delete from storage.objects where bucket_id = 'chat' and name = $1`, [pdf]);
+    // Files still in the coach chat are not left-overs.
+    assert.equal(await count(`select 1 from public.direct_messages where attachment_path = '${coachFile}'`), 1);
+  });
+  await as(T2, async () => assert.equal((await db.query<{ r: boolean }>('select public.am_i_removed() as r')).rows[0].r, true));
+  await as(T1, async () => assert.equal((await db.query<{ r: boolean }>('select public.am_i_removed() as r')).rows[0].r, false));
+
+  await db.exec(`delete from storage.objects where bucket_id = 'chat'; delete from public.chat_reports where reported_id = '${T2}'; delete from auth.users where id in ('${T1}', '${T2}', '${T3}')`);
+});
+
 test('one chat per pair: read state, Seen and the coach inbox', async () => {
   const [P1, P2, P3] = ['00000000-0000-0000-0000-00000000002a', '00000000-0000-0000-0000-00000000002b', '00000000-0000-0000-0000-00000000002c'];
   for (const [id, name] of [[P1, 'Pair One'], [P2, 'Pair Two'], [P3, 'Pair Three']]) {

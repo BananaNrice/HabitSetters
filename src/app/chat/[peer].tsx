@@ -1,11 +1,14 @@
 // One conversation, opened from the chat list or a push. Works the same for both people:
 // newest messages at the bottom, runs of bubbles with the time under the last one, a day line,
-// "Seen" when the other person has read your last message, and live updates.
+// "Seen" when the other person has read your last message, and live updates. Either person can
+// send a photo (from the library or the camera) or a file such as a PDF, up to 10 MB.
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Alert, FlatList, KeyboardAvoidingView, Platform, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Image } from 'expo-image';
+import { Alert, FlatList, KeyboardAvoidingView, Linking, Platform, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { ChatAttachmentView } from '@/components/chat-attachment';
 import { Icon } from '@/components/icons';
 import { PersonAvatar } from '@/components/person-avatar';
 import { PressableScale } from '@/components/pressable-scale';
@@ -15,8 +18,9 @@ import { Colors, Fonts, Type } from '@/constants/theme';
 import { useAuth } from '@/lib/auth';
 import { blockMember } from '@/lib/blocks';
 import { deleteChatMessage, loadConversation, loadPeerReadAt, loadPeople, markChatRead, sendChatMessage } from '@/lib/chat';
+import { pickChatFile, pickChatPhoto, removeChatFiles, uploadChatAttachment, type PickedAttachment } from '@/lib/chat-files';
 import {
-  clockTime, COACH_PEER, dayLine, isMine, layoutMessages, mergeMessages, seenMessageId, threadKey, usesCoachTable,
+  clockTime, COACH_PEER, dayLine, fileSizeText, isMine, layoutMessages, mergeMessages, messagePreview, seenMessageId, threadKey, usesCoachTable,
   type ChatMessage, type Shown,
 } from '@/lib/chat-logic';
 import { reportChat, REPORTED_LATEST } from '@/lib/chat-reports';
@@ -60,6 +64,7 @@ export default function Conversation() {
   const [peerReadAt, setPeerReadAt] = useState<string | null>(null);
   const [problem, setProblem] = useState('');
   const [draft, setDraft] = useDraft(`chat:${me}:${peer}`);
+  const [picked, setPicked] = useState<PickedAttachment | null>(null);
 
   const refresh = useCallback(async () => {
     if (!supabase || !ready) return;
@@ -99,25 +104,75 @@ export default function Conversation() {
   const shown = useMemo(() => layoutMessages(messages, (m) => isMine(m, me, peer, isCoach)), [messages, me, peer, isCoach]);
   const seenId = seenMessageId(shown, peerReadAt);
 
-  async function deliver(message: ChatMessage) {
+  async function deliver(message: ChatMessage, file?: PickedAttachment) {
     if (!supabase) return;
-    setPending((all) => [message, ...all.filter((m) => m.id !== message.id)]);
+    const client = supabase;
+    const show = (next: ChatMessage) => setPending((all) => [next, ...all.filter((m) => m.id !== message.id)]);
+    show(message);
+    // Upload the photo or file first. Once it is uploaded, a retry sends the same file again.
+    const upload = async (): Promise<ChatMessage> => {
+      if (!file || !message.attachment || message.attachment.path) return message;
+      const uploaded = await uploadChatAttachment(client, me, file);
+      const next = { ...message, attachment: { ...uploaded, localUri: file.localUri } };
+      show(next);
+      return next;
+    };
+    let outgoing: ChatMessage = message;
     try {
-      const saved = await sendChatMessage(supabase, me, peer, isCoach, message.body);
+      outgoing = await upload();
+      const saved = await sendChatMessage(client, me, peer, isCoach, outgoing.body, outgoing.attachment);
+      // Keep showing the photo from this phone, so it doesn't load again.
+      const localUri = outgoing.attachment?.localUri;
+      const shownSaved = saved.attachment && localUri ? { ...saved, attachment: { ...saved.attachment, localUri } } : saved;
       setPending((all) => all.filter((m) => m.id !== message.id));
-      setServer((all) => [saved, ...(all ?? []).filter((m) => m.id !== saved.id)]);
+      setServer((all) => [shownSaved, ...(all ?? []).filter((m) => m.id !== saved.id)]);
       setProblem('');
     } catch {
-      setPending((all) => all.map((m) => (m.id === message.id ? { ...m, status: 'failed' } : m)));
+      const failed: ChatMessage = { ...outgoing, status: 'failed' };
+      setPending((all) => all.map((m) => (m.id === message.id ? failed : m)));
     }
   }
 
+  // The file chosen for each message still sending, so a retry can upload it.
+  const [files, setFiles] = useState<Record<string, PickedAttachment>>({});
+
   function send() {
     const body = draft.trim();
-    if (!body || !ready) return;
+    if ((!body && !picked) || !ready) return;
+    const id = `local-${Date.now()}`;
+    const file = picked;
     setDraft('');
+    setPicked(null);
     tap();
-    deliver({ id: `local-${Date.now()}`, senderId: me, body, createdAt: new Date().toISOString(), status: 'sending' });
+    if (file) setFiles((all) => ({ ...all, [id]: file }));
+    const attachment = file ? { path: '', kind: file.kind, name: file.name, type: file.type, size: file.size, localUri: file.localUri } : undefined;
+    deliver({ id, senderId: me, body, createdAt: new Date().toISOString(), status: 'sending', attachment }, file ?? undefined);
+  }
+
+  async function choose(source: 'library' | 'camera' | 'file') {
+    try {
+      const chosen = source === 'file' ? await pickChatFile() : await pickChatPhoto(source);
+      if (chosen) setPicked(chosen);
+    } catch (e) {
+      const reason = e instanceof Error ? e.message : '';
+      if (reason === 'camera-denied') {
+        Alert.alert('Camera access is off', 'To take a photo, allow HABITSETTERS to use the camera in your phone’s Settings.', [
+          { text: 'Not now', style: 'cancel' },
+          { text: 'Open Settings', onPress: () => void Linking.openSettings().catch(() => undefined) },
+        ]);
+      } else {
+        Alert.alert('Unable to add this', reason || 'Please try again.');
+      }
+    }
+  }
+
+  function attach() {
+    Alert.alert('Add to your message', 'Photos and files up to 10 MB. PDF, Word, Excel, PowerPoint, text and CSV files are accepted.', [
+      { text: 'Photo library', onPress: () => void choose('library') },
+      { text: 'Take a photo', onPress: () => void choose('camera') },
+      { text: 'Choose a file', onPress: () => void choose('file') },
+      { text: 'Cancel', style: 'cancel' },
+    ]);
   }
 
   function leave() {
@@ -136,7 +191,7 @@ export default function Conversation() {
   }
 
   function confirmBlock() {
-    Alert.alert(`Block ${name}?`, 'Neither of you can message the other, this chat is hidden and you won’t see their posts. They are not told. You can unblock them in Settings.', [
+    Alert.alert(`Block ${name}?`, 'Neither of you will be able to message the other, this chat will be hidden and you will no longer see their posts. They will not be notified. You can unblock them at any time in Settings.', [
       { text: 'Cancel', style: 'cancel' },
       { text: 'Block', style: 'destructive', onPress: () => void block() },
     ]);
@@ -147,8 +202,8 @@ export default function Conversation() {
     Alert.alert(
       messageId ? 'Report this message?' : `Report ${name}?`,
       messageId
-        ? 'Your coach will see this message so they can look into it. They will not see that it was you.'
-        : `Your coach will see the last ${REPORTED_LATEST} messages ${first} sent you so they can look into it. They will not see that it was you.`,
+        ? 'Coach Cher will be notified and will receive a copy of this message, including any photo or file, so she can review it. Your name will not be shared with her.'
+        : `Coach Cher will be notified and will receive a copy of the last ${REPORTED_LATEST} messages ${first} sent you, including any photos or files, so she can review them. Your name will not be shared with her.`,
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -158,12 +213,12 @@ export default function Conversation() {
             if (!supabase) return;
             try {
               await reportChat(supabase, peer, messageId);
-              Alert.alert('Thank you', `Your coach has been told and will look at it. You can also block ${first} so neither of you can message the other.`, [
+              Alert.alert('Report sent', `Thank you. Coach Cher has been notified and will review it. You can also block ${first} so that neither of you can message the other.`, [
                 { text: 'Not now', style: 'cancel' },
                 { text: `Block ${first}`, style: 'destructive', onPress: () => void block() },
               ]);
             } catch {
-              setProblem('Could not send that report. Try again.');
+              setProblem('Your report could not be sent. Please try again.');
             }
           },
         },
@@ -183,8 +238,16 @@ export default function Conversation() {
   function options(m: Shown) {
     if (m.status === 'failed') {
       Alert.alert('Message not sent', undefined, [
-        { text: 'Try again', onPress: () => deliver({ ...m, status: 'sending', createdAt: new Date().toISOString() }) },
-        { text: 'Delete', style: 'destructive', onPress: () => setPending((all) => all.filter((p) => p.id !== m.id)) },
+        { text: 'Try again', onPress: () => deliver({ ...m, status: 'sending', createdAt: new Date().toISOString() }, files[m.id]) },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: () => {
+            setPending((all) => all.filter((p) => p.id !== m.id));
+            // A file uploaded for a message that never sent is removed too.
+            if (supabase && m.attachment?.path) removeChatFiles(supabase, [m.attachment.path]).catch(() => undefined);
+          },
+        },
         { text: 'Cancel', style: 'cancel' },
       ]);
       return;
@@ -198,7 +261,7 @@ export default function Conversation() {
       return;
     }
     if (!m.mine || m.status || m.senderId !== me) return;
-    Alert.alert('Delete this message?', 'It disappears for both of you.', [
+    Alert.alert('Delete this message?', m.attachment ? 'The message and its attachment will be deleted for both of you.' : 'The message will be deleted for both of you.', [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Delete',
@@ -207,9 +270,9 @@ export default function Conversation() {
           if (!supabase) return;
           setServer((all) => (all ?? []).filter((x) => x.id !== m.id));
           try {
-            await deleteChatMessage(supabase, peer, isCoach, m.id);
+            await deleteChatMessage(supabase, peer, isCoach, m);
           } catch {
-            setProblem('Could not delete that message.');
+            setProblem('The message could not be deleted. Please try again.');
             refresh();
           }
         },
@@ -254,11 +317,38 @@ export default function Conversation() {
                 <Text style={[Type.body, styles.emptyText]}>{coachChat ? 'Ask your coach anything. Only the two of you can see this chat.' : `Say hello to ${name.split(' ')[0]}.`}</Text>
               </View>
             }
-            renderItem={({ item }) => <Bubble message={item} seen={item.id === seenId} hasOptions={item.mine || memberChat} onLongPress={() => options(item)} />}
+            renderItem={({ item }) => <Bubble message={item} from={item.mine ? 'you' : first} seen={item.id === seenId} hasOptions={item.mine || memberChat} onLongPress={() => options(item)} />}
           />
         )}
 
+        {picked ? (
+          <View style={styles.picked}>
+            {picked.kind === 'photo' ? (
+              <Image source={{ uri: picked.localUri }} style={styles.pickedPhoto} accessibilityLabel="Photo to send" />
+            ) : (
+              <View style={styles.pickedIcon}>
+                <Icon name="document" size={22} color={Colors.ink} />
+              </View>
+            )}
+            <View style={styles.flex}>
+              <Text numberOfLines={1} style={Type.title}>{picked.kind === 'photo' ? 'Photo' : picked.name}</Text>
+              <Text style={Type.detail}>{fileSizeText(picked.size)} · Sends with your message</Text>
+            </View>
+            <PressableScale accessibilityRole="button" accessibilityLabel="Remove attachment" hitSlop={8} onPress={() => setPicked(null)} style={styles.pickedRemove}>
+              <Icon name="close" size={18} color={Colors.ink} />
+            </PressableScale>
+          </View>
+        ) : null}
+
         <View style={styles.composer}>
+          <PressableScale
+            accessibilityRole="button"
+            accessibilityLabel="Add a photo or file"
+            disabled={!ready}
+            onPress={attach}
+            style={styles.attach}>
+            <Icon name="plus" size={22} color={Colors.ink} />
+          </PressableScale>
           <TextInput
             accessibilityLabel={`Message ${name}`}
             placeholder="Message"
@@ -272,9 +362,9 @@ export default function Conversation() {
           <PressableScale
             accessibilityRole="button"
             accessibilityLabel="Send message"
-            disabled={!draft.trim() || !ready}
+            disabled={(!draft.trim() && !picked) || !ready}
             onPress={send}
-            style={[styles.send, (!draft.trim() || !ready) && { backgroundColor: Colors.disabled }]}>
+            style={[styles.send, ((!draft.trim() && !picked) || !ready) && { backgroundColor: Colors.disabled }]}>
             <Icon name="send" size={22} color={Colors.white} />
           </PressableScale>
         </View>
@@ -283,19 +373,26 @@ export default function Conversation() {
   );
 }
 
-function Bubble({ message: m, seen, hasOptions, onLongPress }: { message: Shown; seen: boolean; hasOptions: boolean; onLongPress: () => void }) {
+function Bubble({ message: m, from, seen, hasOptions, onLongPress }: { message: Shown; from: string; seen: boolean; hasOptions: boolean; onLongPress: () => void }) {
   const status = m.status === 'sending' ? 'Sending…' : m.status === 'failed' ? 'Not sent. Tap to try again.' : seen ? 'Seen' : '';
   return (
     <View style={m.startOfRun ? styles.runStart : undefined}>
       {m.newDay ? <Text style={styles.day}>{dayLine(m.createdAt)}</Text> : null}
       <PressableScale
         accessibilityRole="text"
-        accessibilityLabel={`${m.mine ? 'You' : 'They'} said ${m.body}, ${clockTime(m.createdAt)}${status ? `, ${status}` : ''}`}
+        accessibilityLabel={`${m.mine ? 'You' : 'They'} said ${messagePreview(m.body, m.attachment?.kind)}, ${clockTime(m.createdAt)}${status ? `, ${status}` : ''}`}
         accessibilityHint={hasOptions ? (m.mine ? 'Long press for options' : 'Long press to report or block') : undefined}
         onPress={m.status === 'failed' ? onLongPress : undefined}
         onLongPress={onLongPress}
-        style={[styles.bubble, m.mine ? styles.mine : styles.theirs, m.endOfRun && (m.mine ? styles.mineTail : styles.theirsTail), m.status === 'sending' && styles.sending]}>
-        <Text style={styles.bubbleText} selectable>{m.body}</Text>
+        style={[
+          styles.bubble,
+          m.mine ? styles.mine : styles.theirs,
+          m.endOfRun && (m.mine ? styles.mineTail : styles.theirsTail),
+          m.attachment && styles.withAttachment,
+          m.status === 'sending' && styles.sending,
+        ]}>
+        {m.attachment ? <ChatAttachmentView attachment={m.attachment} from={from} onLongPress={onLongPress} /> : null}
+        {m.body.trim() ? <Text style={[styles.bubbleText, m.attachment && styles.caption]} selectable>{m.body}</Text> : null}
       </PressableScale>
       {m.endOfRun || status ? (
         <Text style={[styles.meta, m.mine && styles.metaMine, m.status === 'failed' && { color: Colors.error }]}>
@@ -339,6 +436,14 @@ const styles = StyleSheet.create({
   empty: { flex: 1, justifyContent: 'center', alignItems: 'center', paddingHorizontal: 24, gap: 8, transform: [{ scaleY: -1 }] },
   emptyText: { textAlign: 'center' },
   skeleton: { flex: 1, justifyContent: 'flex-end', gap: 10, paddingHorizontal: 16, paddingBottom: 16 },
+  flex: { flex: 1 },
+  withAttachment: { padding: 6 },
+  caption: { paddingHorizontal: 8, paddingTop: 6, paddingBottom: 2 },
+  picked: { flexDirection: 'row', alignItems: 'center', gap: 10, marginHorizontal: 12, marginTop: 6, padding: 8, borderRadius: 18, backgroundColor: Colors.white, borderWidth: 1, borderColor: Colors.hairline },
+  pickedPhoto: { width: 48, height: 48, borderRadius: 10 },
+  pickedIcon: { width: 48, height: 48, borderRadius: 10, backgroundColor: Colors.mist, alignItems: 'center', justifyContent: 'center' },
+  pickedRemove: { width: 36, height: 36, borderRadius: 18, backgroundColor: Colors.mist, alignItems: 'center', justifyContent: 'center' },
+  attach: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   composer: { flexDirection: 'row', alignItems: 'flex-end', gap: 6, padding: 6, marginHorizontal: 12, marginTop: 6, marginBottom: 8, borderRadius: 28, backgroundColor: Colors.field, borderWidth: 1.5, borderColor: Colors.hairline },
   input: { flex: 1, minHeight: 44, maxHeight: 120, paddingHorizontal: 12, paddingTop: 11, paddingBottom: 11, fontFamily: Fonts.body, fontSize: 16, color: Colors.ink },
   send: { width: 44, height: 44, borderRadius: 22, backgroundColor: Colors.ink, alignItems: 'center', justifyContent: 'center' },

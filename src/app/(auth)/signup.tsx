@@ -39,7 +39,7 @@ export default function SignUp() {
   return (
     <Screen>
       <TopBar onBack={() => router.back()} />
-      <Title title="Start your sets.">Create your account to join as a founding member.</Title>
+      <Title title="Start your sets.">Create your account to join HabitSetters.</Title>
       <View style={styles.form}>
         <Field label="Your name" value={name} onChangeText={setName} error={errors.name} helper="How Coach Cher will greet you" ok="Nice to meet you" autoComplete="name" placeholder="Jamie Santos" />
         <Field label="Email" value={email} onChangeText={setEmail} error={errors.email} helper="Your receipt and login go here" ok="Looks good" autoCapitalize="none" autoComplete="email" keyboardType="email-address" placeholder="you@example.com" />
@@ -51,7 +51,7 @@ export default function SignUp() {
           <Text style={styles.docs}>
             Read the <Text accessibilityRole="link" style={Type.small} onPress={() => router.push({ pathname: '/legal', params: { doc: 'terms' } })}>Terms</Text>, <Text accessibilityRole="link" style={Type.small} onPress={() => router.push({ pathname: '/legal', params: { doc: 'privacy' } })}>Privacy Policy</Text> and <Text accessibilityRole="link" style={Type.small} onPress={() => router.push({ pathname: '/legal', params: { doc: 'guidelines' } })}>Community guidelines</Text>.
           </Text>
-          <Detail style={styles.notice}>We collect your name, email and date of birth to run your membership. Only you and Coach Cher see your answers. We never sell your information.</Detail>
+          <Detail style={styles.notice}>We collect your name, email address and date of birth to run your membership. Your journal is private to you, and we never sell your information.</Detail>
           <Checkbox checked={marketing} onToggle={() => setMarketing(!marketing)} label="Email me tips and HABITSETTERS news. (optional, unsubscribe anytime)" />
         </View>
         {!!message && <Detail style={{ color: Colors.ink }}>{message}</Detail>}

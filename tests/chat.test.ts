@@ -79,3 +79,34 @@ test('only a user id or the coach can be a chat', () => {
   assert.equal(isValidPeer(`${MEMBER},recipient_id.neq.x`), false);
   assert.equal(isValidPeer(''), false);
 });
+
+test('attachments: only the file types and sizes the database takes', async () => {
+  const { checkChatFile, cleanFileName, fileSizeText, messagePreview, attachmentFromRow, MAX_CHAT_FILE_BYTES } = await import('../src/lib/chat-logic');
+  assert.deepEqual(checkChatFile('Plan.PDF', 2000), { ext: 'pdf', type: 'application/pdf' });
+  assert.equal((checkChatFile('notes.docx', 10) as { type: string }).type, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+  assert.ok('error' in checkChatFile('virus.exe', 10));
+  assert.ok('error' in checkChatFile('no-extension', 10));
+  assert.ok('error' in checkChatFile('big.pdf', MAX_CHAT_FILE_BYTES + 1));
+  assert.ok('error' in checkChatFile('empty.pdf', 0));
+  assert.ok(!('error' in checkChatFile('exact.pdf', MAX_CHAT_FILE_BYTES)));
+
+  assert.equal(cleanFileName('folder/sub/Report.pdf'), 'Report.pdf');
+  assert.equal(cleanFileName(''), 'File');
+  const long = cleanFileName(`${'a'.repeat(300)}.pdf`);
+  assert.equal(long.length, 200);
+  assert.ok(long.endsWith('.pdf'));
+
+  assert.equal(fileSizeText(500), '1 KB');
+  assert.equal(fileSizeText(240 * 1024), '240 KB');
+  assert.equal(fileSizeText(3.4 * 1024 * 1024), '3.4 MB');
+
+  assert.equal(messagePreview('hi', 'photo'), 'hi');
+  assert.equal(messagePreview('', 'photo'), 'Sent a photo');
+  assert.equal(messagePreview('  ', 'file'), 'Sent a file');
+
+  assert.equal(attachmentFromRow({ attachment_path: null }), undefined);
+  assert.equal(attachmentFromRow({ attachment_path: 'x/y.exe', attachment_kind: 'virus' }), undefined);
+  assert.deepEqual(attachmentFromRow({ attachment_path: 'u/abc.jpg', attachment_kind: 'photo', attachment_name: 'Photo.jpg', attachment_type: 'image/jpeg', attachment_size: 10 }), {
+    path: 'u/abc.jpg', kind: 'photo', name: 'Photo.jpg', type: 'image/jpeg', size: 10,
+  });
+});

@@ -119,7 +119,7 @@ export default function AdminToday() {
       ) : summary.total === 0 ? (
         <Card>
           <Section>No members yet</Section>
-          <Body>People with an active membership will show here. Memberships are added by hand until payments are connected.</Body>
+          <Body>Members with an active membership will appear here.</Body>
         </Card>
       ) : (
         shown.map((m, i) => {
