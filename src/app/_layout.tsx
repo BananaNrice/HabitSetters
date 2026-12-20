@@ -96,7 +96,7 @@ function Navigator() {
         <Stack.Screen name="edit-profile" />
         <Stack.Screen name="reminders" />
         <Stack.Screen name="payment" />
-        <Stack.Screen name="reflect-questions" />
+        <Stack.Screen name="reflection-prompts" />
         <Stack.Screen name="check-in" />
         <Stack.Screen name="next-stack" />
         <Stack.Screen name="announcements" />

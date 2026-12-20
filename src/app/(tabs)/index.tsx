@@ -13,7 +13,7 @@ import { Ease, sheetIn } from '@/constants/motion';
 import { Colors, Fonts, Type } from '@/constants/theme';
 import { dayKey, dayState, findEntry, isDone, setDone } from '@/lib/member-data';
 import { ReflectDays } from '@/components/reflect';
-import { isReflectDay, LAST_PRACTICE_DAY, type Side, type Task } from '@/lib/stack';
+import { isReflectDay, lastPracticeDay, type Side, type Task } from '@/lib/stack';
 import { useStacks } from '@/lib/stack-data';
 import { useMemberData } from '@/lib/store';
 import { useToday } from '@/lib/use-today';
@@ -78,7 +78,7 @@ export default function Today() {
         </View>
       </View>
       <View style={styles.head}>
-        <Heading>{`Day ${date} of ${LAST_PRACTICE_DAY}.`}</Heading>
+        <Heading>{`Day ${date} of ${lastPracticeDay(today)}.`}</Heading>
       </View>
 
       {!stack || tasks.length === 0 ? (

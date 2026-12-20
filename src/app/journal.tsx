@@ -97,7 +97,7 @@ export default function Reflection() {
         if (shared && (text.trim() || photos.length > 0)) {
           await shareReflection(supabase, user.id, { taskId, day, title: task?.title ?? 'Reflection', text, photos });
         } else if (existing?.shared || shared) {
-          await unshareReflection(supabase, taskId, day);
+          await unshareReflection(supabase, taskId, day, user.id);
         }
       }
       update((d) => saveEntry(d, { taskId, day, text: text.trim(), shared, photos }));
@@ -121,7 +121,7 @@ export default function Reflection() {
         style: 'destructive',
         onPress: async () => {
           try {
-            if (supabase && user && user.id !== 'demo' && existing?.shared) await unshareReflection(supabase, taskId, day);
+            if (supabase && user && user.id !== 'demo' && existing?.shared) await unshareReflection(supabase, taskId, day, user.id);
           } catch {
             setProblem('That did not delete. Check your connection and try again.');
             return;

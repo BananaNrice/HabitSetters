@@ -566,3 +566,32 @@ test('signed-out visitors cannot call the access helpers', async () => {
     await db.exec('reset role;');
   }
 });
+
+test('reflections: answers are private to the member, the coach included; only the coach writes the prompts', async () => {
+  await as(A, async () => {
+    await db.query(`insert into public.reflection_entries (month, day, body) values ('2026-12', 1, 'mine')`);
+    // Day 5 is a celebration, with no answer.
+    await assert.rejects(db.query(`insert into public.reflection_entries (month, day, body) values ('2026-12', 5, 'x')`));
+    await assert.rejects(db.query(`insert into public.reflection_entries (user_id, month, day, body) values ('${B}', '2026-12', 2, 'x')`));
+    assert.equal(await count('select 1 from public.reflection_entries'), 1);
+    // Members read the prompts but cannot change them.
+    await assert.rejects(db.query(`insert into public.reflection_templates (day, title, intro) values (1, 'T', 'Hi')`));
+    await assert.rejects(db.query(`insert into public.reflection_overrides (month, day, title, intro) values ('2026-12', 1, 'T', 'Hi')`));
+  });
+  await as(B, async () => {
+    assert.equal(await count('select 1 from public.reflection_entries'), 0);
+    await db.query(`update public.reflection_entries set body = 'changed'`);
+    await db.query(`delete from public.reflection_entries`);
+  });
+  await as(COACH, async () => {
+    assert.equal(await count('select 1 from public.reflection_entries'), 0);
+    await db.query(`insert into public.reflection_templates (day, title, intro, prompt) values (2, 'Day 2', 'Hello', 'Proud of?')`);
+    await db.query(`insert into public.reflection_overrides (month, day, title, intro, prompt) values ('2026-12', 2, 'December day 2', 'Hello', 'Q?')`);
+    await assert.rejects(db.query(`insert into public.reflection_templates (day, title, intro) values (6, 'T', 'Hi')`));
+  });
+  await as(A, async () => {
+    assert.equal((await db.query<{ body: string }>('select body from public.reflection_entries')).rows[0].body, 'mine');
+    assert.equal(await count('select 1 from public.reflection_templates'), 1);
+    assert.equal(await count(`select 1 from public.reflection_overrides where month = '2026-12'`), 1);
+  });
+});

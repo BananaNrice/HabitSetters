@@ -13,7 +13,7 @@ import { Colors, Type } from '@/constants/theme';
 import { useAuth } from '@/lib/auth';
 import { dayKey } from '@/lib/member-data';
 import { loadAdminToday } from '@/lib/remote';
-import { isReflectDay, LAST_PRACTICE_DAY } from '@/lib/stack';
+import { isReflectDay, lastPracticeDay } from '@/lib/stack';
 import { useStacks } from '@/lib/stack-data';
 import { supabase } from '@/lib/supabase';
 import { adminDay } from '@/lib/sync';
@@ -51,7 +51,7 @@ export default function AdminToday() {
   const dayLine = [
     today.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }),
     current?.topic,
-    isReflectDay(today) ? 'reflect days' : `day ${today.getDate()} of ${LAST_PRACTICE_DAY}`,
+    isReflectDay(today) ? 'reflect days' : `day ${today.getDate()} of ${lastPracticeDay(today)}`,
   ]
     .filter(Boolean)
     .join(' · ');

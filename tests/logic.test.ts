@@ -5,7 +5,8 @@ import { dayKey, dayState, emptyMemberData, isDone, parseMemberData, saveEntry, 
 import { firstUrl, meta } from '../src/lib/link-preview';
 import { sampleStack } from '../src/lib/sample-stack';
 import { nextTime, planReminders, reminderTimes } from '../src/lib/reminders';
-import { countStackedDays, isReflectDay } from '../src/lib/stack';
+import { countStackedDays, isReflectDay, lastPracticeDay, reflectionDay } from '../src/lib/stack';
+import { checkPrompt, DEFAULT_PROMPTS, fillPrompt, fillText, nextMonthKey, reflectionDate, resolvePrompt, setName } from '../src/lib/reflection-prompts';
 import { checkDob, checkPassword, dobToIso, formatDob } from '../src/lib/validation';
 import { hasMemberEntitlement, memberPackages, paymentsSwitchedOn, periodWords, pickMemberPackage, planName, purchaseFailure } from '../src/lib/membership-entitlement';
 
@@ -29,9 +30,58 @@ test('total days stacked survives a missed day', () => {
   assert.equal(countStackedDays(sampleStack, checkIns), 2);
 });
 
-test('reflect days start on the 26th', () => {
-  assert.equal(isReflectDay(new Date(2026, 11, 25)), false);
-  assert.equal(isReflectDay(new Date(2026, 11, 26)), true);
+test('the last 5 days of every month are reflection days, February included', () => {
+  // December has 31 days: practice 1 to 26, reflect 27 to 31.
+  assert.equal(lastPracticeDay(new Date(2026, 11, 3)), 26);
+  assert.equal(isReflectDay(new Date(2026, 11, 26)), false);
+  assert.equal(isReflectDay(new Date(2026, 11, 27)), true);
+  assert.equal(reflectionDay(new Date(2026, 11, 27)), 1);
+  assert.equal(reflectionDay(new Date(2026, 11, 31)), 5);
+  assert.equal(reflectionDay(new Date(2026, 11, 26)), null);
+  // November has 30: reflect 26 to 30.
+  assert.equal(reflectionDay(new Date(2026, 10, 26)), 1);
+  // February 2027 has 28: practice 1 to 23, reflect 24 to 28. Leap years have 29.
+  assert.equal(lastPracticeDay(new Date(2027, 1, 10)), 23);
+  assert.equal(reflectionDay(new Date(2027, 1, 24)), 1);
+  assert.equal(reflectionDay(new Date(2028, 1, 29)), 5);
+  assert.equal(reflectionDate('2027-02', 1), '2027-02-24');
+  assert.equal(reflectionDate('2026-12', 5), '2026-12-31');
+  assert.equal(nextMonthKey('2026-12'), '2027-01');
+});
+
+const december = {
+  month: '2026-12',
+  topic: 'Gratitude',
+  innerHeading: 'Gratitude Within',
+  outerHeading: 'Gratitude in Action',
+  tasks: [
+    { id: 'a', side: 'inner' as const, when: 'Morning', title: 'Morning gratitude', detail: '' },
+    { id: 'b', side: 'outer' as const, when: 'By 12 p.m.', title: 'Gratitude in action', detail: '' },
+  ],
+};
+
+test('reflection prompts fill in the month and fall back to task titles', () => {
+  assert.equal(fillText('Our Outer Set: {outer_set}. For {days} days, {topic}.', december, 26), 'Our Outer Set: Gratitude in Action. For 26 days, Gratitude.');
+  assert.equal(setName({ ...december, innerHeading: '' }, 'inner'), 'Morning gratitude');
+  assert.equal(fillText('Began this month’s {topic} sets.', null, 23), 'Began this month’s sets.');
+  assert.equal(fillText('Keep {unknown}', december, 26), 'Keep {unknown}');
+  const day3 = fillPrompt(DEFAULT_PROMPTS[3], december, 26);
+  assert.match(day3.intro, /Gratitude in Action/);
+  assert.doesNotMatch(Object.values(DEFAULT_PROMPTS).map((p) => `${p.title}${p.intro}${p.prompt}${p.outro}`).join(''), /Thanksgiving|December|November|25 days/);
+});
+
+test('a month’s own wording wins over the template, the template over the default; Day 5 has no journal prompt', () => {
+  const row = (day: number, title: string) => ({ day, title, intro: 'Hi', prompt: 'Q?', outro: '' });
+  assert.equal(resolvePrompt(2, [], []).source, 'default');
+  assert.equal(resolvePrompt(2, [row(2, 'T')], []).prompt.title, 'T');
+  const month = resolvePrompt(2, [row(2, 'T')], [row(2, 'M')]);
+  assert.equal(month.source, 'month');
+  assert.equal(month.prompt.title, 'M');
+  assert.equal(resolvePrompt(5, [row(5, 'Party')], []).prompt.prompt, '');
+  assert.equal(DEFAULT_PROMPTS[5].prompt, '');
+  assert.equal(checkPrompt({ title: 'T', intro: 'Hi', prompt: '', outro: '' }, 2), 'Add the journal question for this day.');
+  assert.equal(checkPrompt({ title: 'T', intro: 'Hi', prompt: '', outro: '' }, 5), '');
+  for (const [day, p] of Object.entries(DEFAULT_PROMPTS)) assert.equal(checkPrompt(p, Number(day)), '');
 });
 
 test('days use the local calendar, even late at night', () => {
@@ -247,7 +297,7 @@ test('reminders: skipped once done, off when nothing saved, none on reflect days
   assert.equal(planReminders({ saved, stack, checkIns: [], now: morning, days: 1 }).length, 3);
   const inner = sampleStack.filter((t) => t.side === 'inner').map((t) => ({ taskId: t.id, day: '2026-12-03' }));
   assert.equal(planReminders({ saved, stack, checkIns: inner, now: morning, days: 1 }).length, 1);
-  assert.equal(planReminders({ saved, stack, checkIns: [], now: new Date(2026, 11, 26, 6, 0), days: 3 }).length, 0);
+  assert.equal(planReminders({ saved, stack, checkIns: [], now: new Date(2026, 11, 27, 6, 0), days: 3 }).length, 0);
   assert.equal(planReminders({ saved, stack, checkIns: [], now: new Date(2026, 11, 3, 12, 0), days: 1 }).length, 1);
 });
 
