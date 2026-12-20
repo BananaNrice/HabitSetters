@@ -49,7 +49,7 @@ export function Dots({ inner, outer }: { inner: boolean; outer: boolean }) {
   return (
     <View style={styles.dots} accessibilityLabel={`Inner ${inner ? 'done' : 'not done'}, outer ${outer ? 'done' : 'not done'}`}>
       <View style={[styles.dot, inner ? { backgroundColor: Colors.ink, borderColor: Colors.ink } : null]} />
-      <View style={[styles.dot, outer ? { backgroundColor: Colors.gold, borderColor: Colors.gold } : null]} />
+      <View style={[styles.dot, outer ? { backgroundColor: Colors.gold, borderColor: Colors.ink } : null]} />
     </View>
   );
 }
