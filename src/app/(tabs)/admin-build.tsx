@@ -1,13 +1,14 @@
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { Alert, StyleSheet, Text, View } from 'react-native';
 
-import { AddTask, AdminHeader, SchedulePill, SelectField, TaskLine } from '@/components/admin-ui';
+import { AddTask, AdminHeader, IconChip, SchedulePill, SelectField, TaskLine } from '@/components/admin-ui';
 import { Field } from '@/components/field';
 import { Rise } from '@/components/rise';
 import { Body, Button, Card, Detail, Footer, Screen, Section, Title } from '@/components/ui';
 import { Colors, Type } from '@/constants/theme';
 import { saveStack } from '@/lib/remote';
-import { LAST_PRACTICE_DAY, type Side } from '@/lib/stack';
+import { REFLECT_DAYS, type Side } from '@/lib/stack';
 import { useStacks } from '@/lib/stack-data';
 import {
   checkDraft,
@@ -58,6 +59,7 @@ export default function AdminBuild() {
   const year = Number(month.slice(0, 4));
   const monthIndex = Number(month.slice(5, 7)) - 1;
   const lastDay = new Date(year, monthIndex + 1, 0).getDate();
+  const lastPractice = lastDay - REFLECT_DAYS;
   const shortName = SHORT[monthIndex];
   const monthName = monthLabel(month).replace(` ${month.slice(0, 4)}`, month.slice(0, 4) === thisMonth.slice(0, 4) ? '' : ` ${month.slice(0, 4)}`);
 
@@ -172,8 +174,15 @@ export default function AdminBuild() {
       </View>
       <View style={styles.block}>
         <Text style={Type.title}>Schedule</Text>
-        <SchedulePill tone="ink" label={`${shortName} 1 to ${LAST_PRACTICE_DAY} · practise`} />
-        <SchedulePill tone="butter" label={`${shortName} ${LAST_PRACTICE_DAY + 1} to ${lastDay} · reflect`} />
+        <SchedulePill tone="ink" label={`${shortName} 1 to ${lastPractice} · practise`} />
+        <SchedulePill tone="butter" label={`${shortName} ${lastPractice + 1} to ${lastDay} · reflect`} />
+      </View>
+      <View style={styles.block}>
+        <Text style={Type.title}>Reflections</Text>
+        <Detail>The 5 reflection days use your prompts. Change them for every month, or for {monthName} only.</Detail>
+        <View style={styles.chips}>
+          <IconChip icon="help" label="Reflection prompts" onPress={() => router.push({ pathname: '/reflection-prompts', params: { month } })} />
+        </View>
       </View>
       <Footer>
         {problem || missing ? <Detail style={styles.problem}>{problem || missing}</Detail> : null}
@@ -198,6 +207,7 @@ const styles = StyleSheet.create({
   sideHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },
   edit: { gap: 12, backgroundColor: Colors.white, borderRadius: 18, padding: 12 },
   block: { gap: 10, marginTop: 20, marginHorizontal: 8 },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   buttons: { flexDirection: 'row', gap: 12 },
   problem: { color: Colors.error, textAlign: 'center' },
 });

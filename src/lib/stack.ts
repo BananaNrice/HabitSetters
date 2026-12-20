@@ -15,11 +15,24 @@ export type MonthStack = {
   tasks: Task[];
 };
 
-export const LAST_PRACTICE_DAY = 25;
+/** The last 5 days of every month are reflection days, February included. */
+export const REFLECT_DAYS = 5;
 
-/** Days 1 to 25 are practice days. The rest of the month is for reflecting. */
+export const daysInMonth = (date: Date) => new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate();
+
+/** The last practice day of this date's month: 26 in a 31-day month, 25 in a 30-day month, 23 in February. */
+export function lastPracticeDay(date: Date): number {
+  return daysInMonth(date) - REFLECT_DAYS;
+}
+
 export function isReflectDay(date: Date): boolean {
-  return date.getDate() > LAST_PRACTICE_DAY;
+  return date.getDate() > lastPracticeDay(date);
+}
+
+/** Which reflection day this is, 1 to 5, or null on a practice day. */
+export function reflectionDay(date: Date): number | null {
+  const n = date.getDate() - lastPracticeDay(date);
+  return n >= 1 ? n : null;
 }
 
 /**

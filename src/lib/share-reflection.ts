@@ -5,9 +5,14 @@ import { FEED_BUCKET, removePhotoFiles } from './photos';
 
 const REFLECTION_BUCKET = 'reflection-photos';
 
-/** Removes the feed post made from this reflection, and its photo copies. Nothing happens if there is none. */
-export async function unshareReflection(client: SupabaseClient, taskId: string, day: string) {
-  const { data, error } = await client.from('feed_posts').select('id, photos').eq('source_task', taskId).eq('source_day', day);
+/**
+ * Removes the feed post made from this reflection, and its photo copies. Nothing happens if there is none.
+ * Pass the author so only their own post is touched: other members share from the same task on the same day.
+ */
+export async function unshareReflection(client: SupabaseClient, taskId: string, day: string, authorId?: string) {
+  let query = client.from('feed_posts').select('id, photos').eq('source_task', taskId).eq('source_day', day);
+  if (authorId) query = query.eq('author_id', authorId);
+  const { data, error } = await query;
   if (error) throw new Error(error.message);
   for (const post of (data ?? []) as { id: string; photos: string[] }[]) {
     const { error: removeError } = await client.from('feed_posts').delete().eq('id', post.id);
@@ -22,7 +27,7 @@ export async function shareReflection(
   userId: string,
   input: { taskId: string; day: string; title: string; text: string; photos: string[] },
 ) {
-  await unshareReflection(client, input.taskId, input.day);
+  await unshareReflection(client, input.taskId, input.day, userId);
   const copies: string[] = [];
   try {
     for (const path of input.photos) {
