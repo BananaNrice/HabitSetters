@@ -1,9 +1,10 @@
 // Keeps this phone's notifications in step with the member: reminders rescheduled whenever
-// their times, check-ins or stack change, the push token saved, and a tap on a push opens chat.
+// their times, check-ins or stack change, permission asked after sign-in, the push token kept
+// saved, and a tap on a push opens chat.
 import { router } from 'expo-router';
 import * as Notifications from 'expo-notifications';
 import { useEffect } from 'react';
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 
 import { useAuth } from './auth';
 import { applyReminders, registerPushToken } from './notifications';
@@ -33,9 +34,24 @@ export function useNotifications() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userId, isCoach, savedKey, checkKey, stackKey]);
 
+  // Push: right after sign-in the phone asks for permission (members and the coach), and the
+  // token is saved straight away. It is saved again each time the app comes back to the front,
+  // so turning notifications on later in Settings works, and whenever the phone changes it.
   useEffect(() => {
-    if (!supabase || !userId || userId === 'demo-user') return;
-    registerPushToken(supabase).catch((error: unknown) => console.warn('Could not save push token', error));
+    const client = supabase;
+    if (!client || !userId || userId === 'demo-user' || Platform.OS === 'web') return;
+    const save = (ask: boolean) => registerPushToken(client, ask).catch((error: unknown) => console.warn('Could not save push token', error));
+    save(true);
+    const appState = AppState.addEventListener('change', (state) => {
+      if (state === 'active') save(false);
+    });
+    const tokens = Notifications.addPushTokenListener(() => {
+      save(false);
+    });
+    return () => {
+      appState.remove();
+      tokens.remove();
+    };
   }, [userId]);
 
   // A tap on an announcement or message opens the right page.

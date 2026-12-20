@@ -595,3 +595,60 @@ test('reflections: answers are private to the member, the coach included; only t
     assert.equal(await count(`select 1 from public.reflection_overrides where month = '2026-12'`), 1);
   });
 });
+
+test('nudges: only the coach, once a day, into the coach chat with one push that follows the member’s choice', async () => {
+  const N = '00000000-0000-0000-0000-00000000003a';
+  await signUp(N, 'Nudge Member', '1990-07-07');
+  await db.exec(`
+    insert into public.memberships values ('${N}', current_date - 1, current_date + 365);
+    insert into public.push_tokens (token, user_id) values ('ExponentPushToken[nudge-test]', '${N}');
+    create table public.push_log (sent jsonb);
+    create or replace function net.http_post(url text, body jsonb default '{}', params jsonb default '{}', headers jsonb default '{}', timeout_milliseconds integer default 5000)
+      returns bigint language sql as $$ insert into public.push_log values (body) returning 0::bigint $$;
+  `);
+  try {
+    // Members cannot nudge, read nudges or write them directly.
+    await as(A, async () => {
+      await assert.rejects(db.query('select public.send_nudge($1, $2)', [N, 'hi']), /Only the coach/);
+      assert.equal(await count('select 1 from public.nudges'), 0);
+      await assert.rejects(db.query(`insert into public.nudges (member_id, coach_id) values ('${N}', '${A}')`));
+    });
+
+    await as(COACH, async () => {
+      await assert.rejects(db.query('select public.send_nudge($1, $2)', [N, '   ']), /short note/);
+      await assert.rejects(db.query('select public.send_nudge($1, $2)', [COACH, 'hi']), /not found/);
+      await db.query('select public.send_nudge($1, $2)', [N, ' How are your sets going today? ']);
+      // A second nudge the same day is refused.
+      await assert.rejects(db.query('select public.send_nudge($1, $2)', [N, 'again']), /Already nudged/);
+      assert.equal(await count(`select 1 from public.nudges where member_id = '${N}'`), 1);
+    });
+
+    // The note is in the member's coach chat, and exactly one push went out: the nudge's own.
+    await as(N, async () => {
+      const chat = (await db.query<{ body: string }>('select body from public.direct_messages')).rows;
+      assert.deepEqual(chat.map((r) => r.body), ['How are your sets going today?']);
+    });
+    const pushes = (await db.query<{ sent: { title: string; body: string; data: { peer: string } }[] }>('select sent from public.push_log')).rows;
+    assert.equal(pushes.length, 1);
+    assert.equal(pushes[0].sent[0].title, 'A nudge from your coach');
+    assert.equal(pushes[0].sent[0].body, 'How are your sets going today?');
+    assert.equal(pushes[0].sent[0].data.peer, 'coach');
+
+    // A normal coach message still sends the usual push after a nudge.
+    await as(COACH, () => db.query(`insert into public.direct_messages (member_id, body) values ('${N}', 'regular')`));
+    assert.equal(await count('select 1 from public.push_log'), 2);
+
+    // With message pushes turned off, the nudge still lands in chat but sends no push.
+    await db.exec(`delete from public.nudges; delete from public.push_log; insert into public.notification_prefs (user_id, messages) values ('${N}', false);`);
+    await as(COACH, () => db.query('select public.send_nudge($1, $2)', [N, 'quiet one']));
+    assert.equal(await count('select 1 from public.push_log'), 0);
+    assert.equal(await count(`select 1 from public.direct_messages where member_id = '${N}' and body = 'quiet one'`), 1);
+  } finally {
+    await db.exec(`
+      create or replace function net.http_post(url text, body jsonb default '{}', params jsonb default '{}', headers jsonb default '{}', timeout_milliseconds integer default 5000)
+        returns bigint language sql as $$ select 0::bigint $$;
+      drop table public.push_log;
+      delete from auth.users where id = '${N}';
+    `);
+  }
+});

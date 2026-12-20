@@ -7,6 +7,7 @@ import { sampleStack } from '../src/lib/sample-stack';
 import { nextTime, planReminders, reminderTimes } from '../src/lib/reminders';
 import { countStackedDays, isReflectDay, lastPracticeDay, reflectionDay } from '../src/lib/stack';
 import { checkPrompt, DEFAULT_PROMPTS, fillPrompt, fillText, nextMonthKey, reflectionDate, resolvePrompt, setName } from '../src/lib/reflection-prompts';
+import { nudgeProblem, nudgeText } from '../src/lib/nudges';
 import { checkDob, checkPassword, dobToIso, formatDob } from '../src/lib/validation';
 import { hasMemberEntitlement, memberPackages, paymentsSwitchedOn, periodWords, pickMemberPackage, planName, purchaseFailure } from '../src/lib/membership-entitlement';
 
@@ -357,4 +358,13 @@ test('a failed purchase is sorted into cancelled, pending or failed', () => {
   assert.equal(purchaseFailure({ code: '20' }), 'pending');
   assert.equal(purchaseFailure({ code: '10' }), 'failed');
   assert.equal(purchaseFailure(new Error('boom')), 'failed');
+});
+
+test('nudge note starts friendly and refusals read plainly', () => {
+  assert.equal(nudgeText('Jamie Cruz'), 'Hi Jamie, just checking in. How are your sets going today? You’ve got this.');
+  assert.match(nudgeText('  '), /^Hi, just checking in/);
+  assert.doesNotMatch(nudgeText('Jamie'), /stack/i);
+  assert.match(nudgeProblem('Already nudged today'), /already nudged them today/);
+  assert.match(nudgeProblem('Only the coach can send nudges'), /Only the coach/);
+  assert.match(nudgeProblem('fetch failed'), /did not send/);
 });

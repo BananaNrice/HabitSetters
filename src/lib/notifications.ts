@@ -38,10 +38,15 @@ export async function applyReminders(plan: PlannedReminder[], ask: boolean) {
   }
 }
 
-/** Saves this phone's push token for the signed-in member. Quietly does nothing where push is not possible. */
-export async function registerPushToken(client: SupabaseClient) {
+/**
+ * Saves this phone's push token for the signed-in person, member or coach. With ask, the phone
+ * asks for permission if it has not been asked yet (right after sign-in). Without it, the token
+ * is only saved when permission is already on, such as after it is turned on in Settings.
+ * Quietly does nothing where push is not possible.
+ */
+export async function registerPushToken(client: SupabaseClient, ask = false) {
   if (Platform.OS === 'web' || !Device.isDevice) return;
-  if (!(await ensurePermission(false))) return;
+  if (!(await ensurePermission(ask))) return;
   const projectId = Constants.expoConfig?.extra?.eas?.projectId as string | undefined;
   if (!projectId) return;
   const token = (await Notifications.getExpoPushTokenAsync({ projectId })).data;

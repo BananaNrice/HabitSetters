@@ -8,10 +8,12 @@ import { PersonAvatar } from '@/components/person-avatar';
 import { PressableScale } from '@/components/pressable-scale';
 import { Rise } from '@/components/rise';
 import { SkeletonGroup, SkeletonRow } from '@/components/skeleton';
-import { Body, Card, Chip, Heading, Screen, Section } from '@/components/ui';
+import { NudgeSheet } from '@/components/nudge-sheet';
+import { Body, Button, Card, Chip, Heading, Screen, Section } from '@/components/ui';
 import { Colors, Type } from '@/constants/theme';
 import { useAuth } from '@/lib/auth';
 import { dayKey } from '@/lib/member-data';
+import { loadNudged, sendNudge } from '@/lib/nudges';
 import { loadAdminToday } from '@/lib/remote';
 import { isReflectDay, lastPracticeDay } from '@/lib/stack';
 import { useStacks } from '@/lib/stack-data';
@@ -33,6 +35,9 @@ export default function AdminToday() {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [problem, setProblem] = useState('');
   const [filter, setFilter] = useState<'all' | 'open'>('all');
+  const [nudged, setNudged] = useState<Set<string>>(new Set());
+  const [nudging, setNudging] = useState<{ id: string; name: string } | null>(null);
+  const [sentTo, setSentTo] = useState('');
 
   useFocusEffect(
     useCallback(() => {
@@ -43,8 +48,20 @@ export default function AdminToday() {
           setProblem('');
         })
         .catch(() => setProblem('Could not load members. Check your connection and open this page again.'));
+      // Who was already nudged today. If this fails the buttons still show; the server keeps the limit.
+      loadNudged(supabase)
+        .then(setNudged)
+        .catch(() => undefined);
     }, [user, isCoach, day]),
   );
+
+  const nudge = async (memberId: string, note: string) => {
+    if (!supabase) throw new Error('The nudge did not send. Check your connection and try again.');
+    await sendNudge(supabase, memberId, note);
+    setNudged((before) => new Set(before).add(memberId));
+    setSentTo(nudging?.name.split(/\s+/)[0] ?? 'them');
+    setNudging(null);
+  };
 
   const summary = adminDay(loaded?.members ?? [], loaded?.checkIns ?? [], current?.tasks ?? [], day);
   const shown = summary.members.filter((m) => filter === 'all' || !(m.inner && m.outer));
@@ -75,6 +92,12 @@ export default function AdminToday() {
           {reflections === 0 ? 'No new reflections today' : `${reflections} new ${reflections === 1 ? 'reflection' : 'reflections'} today`}
         </Text>
       </View>
+
+      {sentTo ? (
+        <Text accessibilityLiveRegion="polite" style={[Type.detail, styles.sent]}>
+          Nudge sent to {sentTo}.
+        </Text>
+      ) : null}
 
       <View style={styles.listHead}>
         <Section>Members</Section>
@@ -112,12 +135,19 @@ export default function AdminToday() {
                   <Text style={Type.label}>{m.daysStacked} {m.daysStacked === 1 ? 'day' : 'days'} completed</Text>
                 </View>
                 <Dots inner={m.inner} outer={m.outer} />
-                {stacked ? <Text style={[Type.small, styles.stacked]}>Done</Text> : null}
+                {stacked ? (
+                  <Text style={[Type.small, styles.stacked]}>Done</Text>
+                ) : nudged.has(m.id) ? (
+                  <Text accessibilityLabel={`${m.name} was nudged today`} style={[Type.small, styles.stacked]}>Nudged</Text>
+                ) : (
+                  <Button label="Nudge" onPress={() => setNudging({ id: m.id, name: m.name })} style={styles.nudge} />
+                )}
               </View>
             </Rise>
           );
         })
       )}
+      <NudgeSheet member={nudging} onSend={nudge} onClose={() => setNudging(null)} />
     </Screen>
   );
 }
@@ -132,4 +162,6 @@ const styles = StyleSheet.create({
   nameLink: { alignSelf: 'flex-start', minHeight: 24 },
   nameText: { textDecorationLine: 'underline' },
   stacked: { minWidth: 72, textAlign: 'center' },
+  nudge: { height: 36, minWidth: 72, paddingHorizontal: 12 },
+  sent: { marginTop: 12, paddingHorizontal: 8, color: Colors.success },
 });
