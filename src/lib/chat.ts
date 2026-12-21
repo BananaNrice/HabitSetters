@@ -10,29 +10,38 @@ import {
 } from './chat-logic';
 import { CHAT_BUCKET } from './chat-files';
 
-export type Announcement = { id: string; body: string; createdAt: string };
+/** `at` is when members see it: now, or the time the coach scheduled it for. */
+export type Announcement = { id: string; body: string; at: string; scheduled: boolean };
 
-function ok<T>(result: { data: T | null; error: { message: string } | null }): T {
-  if (result.error) throw new Error(result.error.message);
-  return result.data as T;
-}
+type AnnouncementRow = { id: string; body: string; publish_at: string };
 
+/**
+ * Newest first. Members only ever get announcements whose time has come. The coach also gets
+ * the scheduled ones, marked `scheduled`, so screens for members leave them out.
+ */
 export async function loadAnnouncements(client: SupabaseClient): Promise<Announcement[]> {
-  const rows = ok(await client.from('announcements').select('id, body, created_at').order('created_at', { ascending: false }).limit(100)) as
-    | { id: string; body: string; created_at: string }[]
-    | null;
-  return (rows ?? []).map((r) => ({ id: r.id, body: r.body, createdAt: r.created_at }));
+  const rows = ok(await client.from('announcements').select('id, body, publish_at').order('publish_at', { ascending: false }).limit(100)) as AnnouncementRow[] | null;
+  const now = Date.now();
+  return (rows ?? []).map((r) => ({ id: r.id, body: r.body, at: r.publish_at, scheduled: new Date(r.publish_at).getTime() > now }));
 }
 
-/** Coaches only (the database refuses anyone else). */
-export async function postAnnouncement(client: SupabaseClient, body: string) {
-  ok(await client.from('announcements').insert({ body }).select('id'));
+/** Coaches only (the database refuses anyone else). With `publishAt`, members see it and get the push then. */
+export async function postAnnouncement(client: SupabaseClient, body: string, publishAt?: Date) {
+  ok(await client.from('announcements').insert(publishAt ? { body, publish_at: publishAt.toISOString() } : { body }).select('id'));
 }
 
-/** The newest announcement's time, or null when there are none. Used for the bell's "new" dot. */
+/** Coaches only. Members stop seeing it; a scheduled one is never sent. */
+export async function deleteAnnouncement(client: SupabaseClient, id: string) {
+  const rows = ok(await client.from('announcements').delete().eq('id', id).select('id')) as { id: string }[] | null;
+  if (!rows?.length) throw new Error('Could not delete that announcement.');
+}
+
+/** The newest announcement members can see, or null when there are none. Used for the bell's "new" dot. */
 export async function loadLatestAnnouncementTime(client: SupabaseClient): Promise<string | null> {
-  const rows = ok(await client.from('announcements').select('created_at').order('created_at', { ascending: false }).limit(1)) as { created_at: string }[] | null;
-  return rows?.[0]?.created_at ?? null;
+  const rows = ok(
+    await client.from('announcements').select('publish_at').lte('publish_at', new Date().toISOString()).order('publish_at', { ascending: false }).limit(1),
+  ) as { publish_at: string }[] | null;
+  return rows?.[0]?.publish_at ?? null;
 }
 
 // ---- One-to-one chats ----

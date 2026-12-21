@@ -69,3 +69,9 @@ Tone (Coach Cher, Dec 20): legal text and system messages are professional, plai
 - Settings-style lists: `RowGroup` with `Row` (grey box, thin dividers). A row with nowhere to go says "Coming soon".
 - Initials circle: `Avatar`.
 - Reminder cards: `ReminderList`.
+
+## Coach formatting and "New" flags (Dec 21)
+
+- Coach Cher can **bold** and highlight words in announcements and resource messages. They are stored as `**words**` and `==words==` and shown with `RichText` (`src/components/rich-text.tsx`). Highlight uses the `highlight` token, so never show coach text on a gold card: new announcements use a `butterTint` card with a gold edge instead.
+- Members see a "New" tag on resources they have not opened, and a dot on the Sets tab. New announcements keep their "New" tag and the bell dot.
+- Anything the coach deletes asks first, with a destructive Delete button.

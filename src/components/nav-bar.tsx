@@ -10,6 +10,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Duration, Ease, popIn } from '@/constants/motion';
 import { Colors, Fonts } from '@/constants/theme';
 import { useUnreadChats } from '@/lib/use-unread-chats';
+import { useUnreadPosts } from '@/lib/use-unread-posts';
 import { useViewMode } from '@/lib/view-mode';
 
 import { Icon, type IconName } from './icons';
@@ -49,6 +50,7 @@ export function NavBar({ state, emitter, navigateToTab }: Props) {
 
   const { adminView } = useViewMode();
   const unreadChats = useUnreadChats();
+  const unreadPosts = useUnreadPosts();
   const shown = adminView ? ADMIN_TABS : MEMBER_TABS;
   const routes = state.routes.filter((route) => shown.includes(route.name));
   const open = state.routes[state.index];
@@ -96,7 +98,8 @@ export function NavBar({ state, emitter, navigateToTab }: Props) {
               labelWidth={labels[route.name]}
               active={i === active}
               // No dot on the tab you are already on: the chat list shows which chats are unread.
-              dot={unreadChats && i !== active && CHAT_TABS.includes(route.name)}
+              dot={i !== active && ((unreadChats && CHAT_TABS.includes(route.name)) || (unreadPosts && route.name === 'sets'))}
+              dotLabel={route.name === 'sets' ? 'new resources' : 'new messages'}
               onPress={() => {
                 const event = emitter.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
                 if (i !== active && !event.defaultPrevented) navigateToTab(route.key);
@@ -124,9 +127,9 @@ function Pill({ left, width }: { left: number; width: number }) {
   return <Animated.View style={[styles.pill, move]} />;
 }
 
-type TabProps = { label: string; icon: IconName; left: number; width: number; labelWidth: number; active: boolean; dot?: boolean; onPress: () => void };
+type TabProps = { label: string; icon: IconName; left: number; width: number; labelWidth: number; active: boolean; dot?: boolean; dotLabel: string; onPress: () => void };
 
-function Tab({ label, icon, left, width, labelWidth, active, dot, onPress }: TabProps) {
+function Tab({ label, icon, left, width, labelWidth, active, dot, dotLabel, onPress }: TabProps) {
   const place = useGlide(left, width);
   const lit = useSharedValue(active ? 1 : 0);
   useEffect(() => {
@@ -142,7 +145,7 @@ function Tab({ label, icon, left, width, labelWidth, active, dot, onPress }: Tab
     <Animated.View style={[styles.slot, place]}>
       <PressableScale
         accessibilityRole="tab"
-        accessibilityLabel={dot ? `${label}, new messages` : label}
+        accessibilityLabel={dot ? `${label}, ${dotLabel}` : label}
         accessibilityState={{ selected: active }}
         onPress={onPress}
         style={styles.item}>

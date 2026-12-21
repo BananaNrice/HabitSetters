@@ -57,7 +57,7 @@ export function useNotifications() {
   useEffect(() => {
     if (Platform.OS === 'web') return;
     const open = (kind: unknown, to: unknown, peer: unknown) => {
-      if (kind === 'announcement') router.push('/community');
+      if (kind === 'announcement') router.push('/announcements');
       if (kind === 'report') {
         setAdminView(true);
         router.push('/admin-messages');

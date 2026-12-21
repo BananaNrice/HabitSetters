@@ -7,6 +7,8 @@ export const Colors = {
   honey: '#DDA52C',
   butter: '#F4DC83',
   butterTint: '#FFF6D9',
+  // Words Coach Cher highlights in an announcement or message. Never used as a card background.
+  highlight: '#F5DF91',
   ochre: '#C8A449',
   ink: '#111111',
   white: '#FFFFFF',

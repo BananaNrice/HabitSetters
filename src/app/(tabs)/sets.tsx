@@ -1,21 +1,27 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Alert, StyleSheet, Text, View } from 'react-native';
+import { Alert, Modal, StyleSheet, Text, View } from 'react-native';
+import Animated, { FadeIn } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon, type IconName } from '@/components/icons';
 import { PressableScale } from '@/components/pressable-scale';
+import { RichText } from '@/components/rich-text';
 import { Rise } from '@/components/rise';
 import { SkeletonGroup, SkeletonRow } from '@/components/skeleton';
-import { Heading, Logo, Screen } from '@/components/ui';
+import { Button, Heading, Logo, Screen } from '@/components/ui';
+import { sheetIn } from '@/constants/motion';
 import { Colors, Fonts, Type } from '@/constants/theme';
-import { loadPosts, openLink, openPdf, openVideo, type Post } from '@/lib/posts';
+import { useAuth } from '@/lib/auth';
+import { loadReadPostIds, markPostRead } from '@/lib/post-reads';
+import { deletePost, loadPosts, openLink, openPdf, openVideo, type Post } from '@/lib/posts';
 import { useStacks } from '@/lib/stack-data';
 import { supabase } from '@/lib/supabase';
 import { useToday } from '@/lib/use-today';
 import { useDisplayName } from '@/lib/use-display-name';
 
 // This month's Sets page: the month's topic, the Inner Set and Outer Set, and Coach Cher's resources.
-type Resource = { key: string; icon: IconName; title: string; kind: string; open: () => void };
+type Resource = { key: string; post: Post; first: boolean; icon: IconName; title: string; kind: string; open: () => void };
 
 const short = (iso: string) => new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 
@@ -27,17 +33,18 @@ function resourcesFrom(posts: Post[], showMessage: (post: Post) => void): Resour
     const rows: Resource[] = [];
     if (p.videoPath && supabase) {
       const path = p.videoPath;
-      rows.push({ key: `${p.id}-u`, icon: 'play', title: p.title, kind: `Video · ${when}`, open: () => openVideo(supabase!, path).catch(failed) });
+      rows.push({ key: `${p.id}-u`, post: p, first: false, icon: 'play', title: p.title, kind: `Video · ${when}`, open: () => openVideo(supabase!, path).catch(failed) });
     }
     if (p.videoUrl) {
       const url = p.videoUrl;
-      rows.push({ key: `${p.id}-v`, icon: 'play', title: p.title, kind: `Video · ${when}`, open: () => openLink(url).catch(failed) });
+      rows.push({ key: `${p.id}-v`, post: p, first: false, icon: 'play', title: p.title, kind: `Video · ${when}`, open: () => openLink(url).catch(failed) });
     }
     if (p.filePath && supabase) {
       const path = p.filePath;
-      rows.push({ key: `${p.id}-f`, icon: 'document', title: p.videoUrl || p.videoPath ? (p.fileName ?? p.title) : p.title, kind: `PDF · ${when}`, open: () => openPdf(supabase!, path).catch(failed) });
+      rows.push({ key: `${p.id}-f`, post: p, first: false, icon: 'document', title: p.videoUrl || p.videoPath ? (p.fileName ?? p.title) : p.title, kind: `PDF · ${when}`, open: () => openPdf(supabase!, path).catch(failed) });
     }
-    if (rows.length === 0) rows.push({ key: p.id, icon: 'document', title: p.title, kind: `Message · ${when}`, open: () => showMessage(p) });
+    if (rows.length === 0) rows.push({ key: p.id, post: p, first: false, icon: 'document', title: p.title, kind: `Message · ${when}`, open: () => showMessage(p) });
+    rows[0].first = true;
     return rows;
   });
 }
@@ -47,14 +54,46 @@ export default function Sets() {
   const { current: stack } = useStacks();
   const month = useToday().toLocaleString('en-CA', { month: 'long' });
   const practise = () => router.navigate('/');
+  const { user } = useAuth();
+  const { isCoach } = useStacks();
+  const me = user?.id ?? '';
   const [posts, setPosts] = useState<Post[] | null>(null);
-  useFocusEffect(
-    useCallback(() => {
-      if (!supabase) return;
-      loadPosts(supabase).then(setPosts).catch(() => undefined);
-    }, []),
-  );
-  const resources = resourcesFrom(posts ?? [], (p) => Alert.alert(p.title, p.body || undefined));
+  // Resources this member has opened. Null until loaded, so nothing is marked "New" by mistake.
+  const [read, setRead] = useState<Set<string> | null>(null);
+  const [message, setMessage] = useState<Post | null>(null);
+  const refresh = useCallback(() => {
+    if (!supabase) return;
+    loadPosts(supabase).then(setPosts).catch(() => undefined);
+    if (me && me !== 'demo' && !isCoach) loadReadPostIds(supabase, me).then(setRead).catch(() => undefined);
+  }, [me, isCoach]);
+  useFocusEffect(refresh);
+
+  const isNew = (post: Post) => !isCoach && read !== null && !read.has(post.id);
+  function opened(post: Post) {
+    if (!supabase || !isNew(post)) return;
+    setRead((all) => new Set(all).add(post.id));
+    markPostRead(supabase, me, post.id).catch(() => undefined);
+  }
+  const resources = resourcesFrom(posts ?? [], setMessage);
+
+  function remove(post: Post) {
+    Alert.alert(`Delete “${post.title}”?`, 'Members will no longer see it, or its video or file. This cannot be undone.', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Delete',
+        style: 'destructive',
+        onPress: async () => {
+          if (!supabase) return;
+          try {
+            await deletePost(supabase, post);
+            setPosts((all) => (all ?? []).filter((p) => p.id !== post.id));
+          } catch {
+            Alert.alert('Could not delete that', 'Check your connection and try again.');
+          }
+        },
+      },
+    ]);
+  }
 
   return (
     <Screen>
@@ -91,20 +130,57 @@ export default function Sets() {
           ) : resources.length === 0 ? (
             <Text style={[Type.detail, styles.row]}>Nothing here yet. Your coach will add videos and worksheets.</Text>
           ) : null}
-          {resources.map((r, i) => (
-            <PressableScale key={r.key} accessibilityRole="button" accessibilityLabel={`${r.title}, ${r.kind}`} onPress={r.open} style={[styles.row, i > 0 && styles.divider]}>
-              <View style={[styles.round, i === 0 && { backgroundColor: Colors.ink }]}>
-                <Icon name={r.icon} size={18} color={i === 0 ? Colors.white : Colors.ink} />
+          {resources.map((r, i) => {
+            const fresh = isNew(r.post);
+            return (
+              <View key={r.key} style={[styles.line, i > 0 && styles.divider]}>
+                <PressableScale
+                  accessibilityRole="button"
+                  accessibilityLabel={`${r.title}, ${r.kind}${fresh ? ', new' : ''}`}
+                  onPress={() => {
+                    opened(r.post);
+                    r.open();
+                  }}
+                  style={[styles.row, styles.flexRow]}>
+                  <View style={[styles.round, i === 0 && { backgroundColor: Colors.ink }]}>
+                    <Icon name={r.icon} size={18} color={i === 0 ? Colors.white : Colors.ink} />
+                  </View>
+                  <View style={styles.flex}>
+                    <Text style={Type.title}>{r.title}</Text>
+                    <Text style={Type.detail}>{r.kind}</Text>
+                  </View>
+                  {fresh ? <Text style={styles.badge}>New</Text> : null}
+                </PressableScale>
+                {isCoach && r.first ? (
+                  <PressableScale accessibilityRole="button" accessibilityLabel={`Delete ${r.post.title}`} onPress={() => remove(r.post)} style={styles.round}>
+                    <Icon name="trash" size={18} />
+                  </PressableScale>
+                ) : null}
               </View>
-              <View style={styles.flex}>
-                <Text style={Type.title}>{r.title}</Text>
-                <Text style={Type.detail}>{r.kind}</Text>
-              </View>
-            </PressableScale>
-          ))}
+            );
+          })}
         </Rise>
       </View>
+      <MessageSheet post={message} onClose={() => setMessage(null)} />
     </Screen>
+  );
+}
+
+/** A resource that is only a message: its title and words, with the coach's bold and highlight. */
+function MessageSheet({ post, onClose }: { post: Post | null; onClose: () => void }) {
+  const insets = useSafeAreaInsets();
+  return (
+    <Modal visible={post !== null} transparent animationType="none" onRequestClose={onClose}>
+      <Animated.View entering={FadeIn.duration(200)} style={[styles.scrim, { paddingBottom: Math.max(insets.bottom, 20) }]}>
+        {post ? (
+          <Animated.View accessibilityViewIsModal entering={sheetIn()} style={styles.sheet}>
+            <Text accessibilityRole="header" style={Type.section}>{post.title}</Text>
+            {post.body ? <RichText text={post.body} style={[Type.body, { color: Colors.ink }]} /> : null}
+            <Button label="Close" variant="outline" onPress={onClose} />
+          </Animated.View>
+        ) : null}
+      </Animated.View>
+    </Modal>
   );
 }
 
@@ -136,6 +212,11 @@ const styles = StyleSheet.create({
   resources: { paddingHorizontal: 8 },
   resourcesTitle: { marginTop: 4, marginBottom: 2, color: Colors.muted },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8 },
+  line: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  flexRow: { flex: 1 },
+  badge: { overflow: 'hidden', backgroundColor: Colors.gold, color: Colors.ink, fontFamily: Fonts.strong, fontSize: 12, letterSpacing: 0.7, textTransform: 'uppercase', paddingVertical: 4, paddingHorizontal: 10, borderRadius: 999 },
+  scrim: { flex: 1, justifyContent: 'flex-end', padding: 20, backgroundColor: Colors.scrim },
+  sheet: { maxHeight: '85%', backgroundColor: Colors.white, borderRadius: 32, paddingTop: 28, paddingHorizontal: 24, paddingBottom: 14, gap: 14 },
   divider: { borderTopWidth: 1, borderTopColor: Colors.hairline },
   round: { width: 44, height: 44, borderRadius: 22, backgroundColor: Colors.pill, alignItems: 'center', justifyContent: 'center' },
 });
