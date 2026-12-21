@@ -7,6 +7,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/icons';
 import { PressableScale } from '@/components/pressable-scale';
+import { StoredPhoto } from '@/components/stored-photo';
 import { Colors, Fonts } from '@/constants/theme';
 import { CHAT_BUCKET, openChatFile } from '@/lib/chat-files';
 import { fileSizeText, type ChatAttachment } from '@/lib/chat-logic';
@@ -36,10 +37,10 @@ export function ChatAttachmentView({ attachment, from, onLongPress }: Props) {
           onPress={() => setViewing(true)}
           onLongPress={onLongPress}
           style={styles.photoBox}>
-          {uri ? (
-            <Image source={{ uri, cacheKey: attachment.path || attachment.localUri }} style={styles.photo} contentFit="cover" transition={150} recyclingKey={attachment.path || attachment.localUri} />
+          {attachment.localUri ? (
+            <Image source={{ uri: attachment.localUri }} style={styles.photo} contentFit="cover" transition={150} recyclingKey={attachment.localUri} />
           ) : (
-            <View style={[styles.photo, styles.photoLoading]} />
+            <StoredPhoto path={attachment.path} url={urls[attachment.path]} style={styles.photo} radius={16} />
           )}
         </PressableScale>
         <Modal visible={viewing} animationType="fade" transparent onRequestClose={() => setViewing(false)}>
@@ -47,7 +48,11 @@ export function ChatAttachmentView({ attachment, from, onLongPress }: Props) {
             <PressableScale accessibilityRole="button" accessibilityLabel="Close photo" onPress={() => setViewing(false)} style={styles.viewerClose}>
               <Icon name="close" size={22} color={Colors.white} />
             </PressableScale>
-            {uri ? <Image accessibilityLabel={`Photo from ${from}`} source={{ uri, cacheKey: attachment.path || attachment.localUri }} style={styles.fill} contentFit="contain" /> : null}
+            {attachment.localUri ? (
+              <Image accessibilityLabel={`Photo from ${from}`} source={{ uri: attachment.localUri }} style={styles.fill} contentFit="contain" />
+            ) : (
+              <StoredPhoto accessibilityLabel={`Photo from ${from}`} path={attachment.path} url={urls[attachment.path]} style={styles.fill} contentFit="contain" />
+            )}
           </SafeAreaView>
         </Modal>
       </>
@@ -89,7 +94,6 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   photoBox: { borderRadius: 16, overflow: 'hidden' },
   photo: { width: 220, height: 220, borderRadius: 16 },
-  photoLoading: { backgroundColor: Colors.faint },
   viewer: { flex: 1, backgroundColor: 'rgba(0,0,0,0.94)' },
   viewerClose: { alignSelf: 'flex-end', width: 48, height: 48, borderRadius: 24, margin: 12, backgroundColor: 'rgba(255,255,255,0.18)', alignItems: 'center', justifyContent: 'center' },
   file: { flexDirection: 'row', alignItems: 'center', gap: 10, minWidth: 200, maxWidth: 260, paddingVertical: 8, paddingHorizontal: 10, borderRadius: 14, backgroundColor: Colors.white, borderWidth: 1, borderColor: Colors.hairline },

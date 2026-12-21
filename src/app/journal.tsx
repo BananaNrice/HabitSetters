@@ -11,6 +11,7 @@ import { Colors, Fonts, Type } from '@/constants/theme';
 import { useAuth } from '@/lib/auth';
 import { findEntry, saveEntry, setDone } from '@/lib/member-data';
 import { shareReflection, unshareReflection } from '@/lib/share-reflection';
+import { StoredPhoto } from '@/components/stored-photo';
 import { MAX_PHOTOS, pickPhotos, takePhoto, uploadPhoto, usePhotoUrls, type PickedPhoto } from '@/lib/photos';
 import { useStacks } from '@/lib/stack-data';
 import { useMemberData } from '@/lib/store';
@@ -159,10 +160,13 @@ export default function Reflection() {
         <Rise index={1} style={styles.block}>
           <View style={styles.photos}>
             {items.map((item) => {
-              const uri = item.picked?.uri ?? (item.path ? urls[item.path] : undefined);
               return (
                 <View key={item.id} style={styles.thumb}>
-                  {uri ? <Image source={{ uri }} contentFit="cover" style={styles.image} accessibilityLabel="Photo on your reflection" /> : null}
+                  {item.picked ? (
+                    <Image source={{ uri: item.picked.uri }} contentFit="cover" style={styles.image} accessibilityLabel="Photo on your reflection" />
+                  ) : item.path ? (
+                    <StoredPhoto path={item.path} url={urls[item.path]} style={styles.image} radius={18} accessibilityLabel="Photo on your reflection" />
+                  ) : null}
                   <PressableScale
                     accessibilityRole="button"
                     accessibilityLabel="Remove photo"

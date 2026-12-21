@@ -2,14 +2,14 @@
 // and opening them. See 20261225000000_chat_attachments.sql for who can open a file.
 import type { SupabaseClient } from '@supabase/supabase-js';
 import * as DocumentPicker from 'expo-document-picker';
-import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 import * as WebBrowser from 'expo-web-browser';
 
 import { checkChatFile, cleanFileName, MAX_CHAT_FILE_BYTES, type ChatAttachment } from './chat-logic';
+import { shrinkPhoto } from './photos';
+import { rememberLocalPhoto } from './stored-image';
 
 export const CHAT_BUCKET = 'chat';
-const PHOTO_WIDTH = 1600;
 
 const randomName = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 12)}`;
 
@@ -17,8 +17,8 @@ const randomName = () => `${Date.now().toString(36)}${Math.random().toString(36)
 export type PickedAttachment = ChatAttachment & { localUri: string; ext: string };
 
 /**
- * Lets the person choose a photo from their library or take one. The photo is shrunk and saved
- * again as a JPEG, which drops its location and camera details. Null if they cancel.
+ * Lets the person choose a photo from their library or take one. The photo is shrunk (longest
+ * side 1280 pixels) and saved again as a JPEG, which drops its location and camera details. Null if they cancel.
  * Throws 'camera-denied' or 'photos-denied' when the person has not allowed access.
  */
 export async function pickChatPhoto(source: 'library' | 'camera'): Promise<PickedAttachment | null> {
@@ -30,10 +30,7 @@ export async function pickChatPhoto(source: 'library' | 'camera'): Promise<Picke
   const result = source === 'camera' ? await ImagePicker.launchCameraAsync(options) : await ImagePicker.launchImageLibraryAsync(options);
   const asset = result.canceled ? null : result.assets[0];
   if (!asset) return null;
-  const context = ImageManipulator.manipulate(asset.uri);
-  if (asset.width > PHOTO_WIDTH) context.resize({ width: PHOTO_WIDTH });
-  const image = await context.renderAsync();
-  const saved = await image.saveAsync({ format: SaveFormat.JPEG, compress: 0.8 });
+  const saved = await shrinkPhoto(asset.uri, asset.width, asset.height);
   const size = (await (await fetch(saved.uri)).blob()).size;
   if (size > MAX_CHAT_FILE_BYTES) throw new Error('That photo is too large to send.');
   return { path: '', kind: 'photo', name: 'Photo.jpg', type: 'image/jpeg', size, localUri: saved.uri, ext: 'jpg' };
@@ -59,6 +56,8 @@ export async function uploadChatAttachment(client: SupabaseClient, me: string, p
   const path = `${me}/${randomName()}.${picked.ext}`;
   const { error } = await client.storage.from(CHAT_BUCKET).upload(path, bytes, { contentType: picked.type });
   if (error) throw new Error(error.message);
+  // The sender already has the photo, so it shows for them at once with nothing to download.
+  if (picked.kind === 'photo') await rememberLocalPhoto(path, picked.localUri);
   return { path, kind: picked.kind, name: picked.name, type: picked.type, size: picked.size };
 }
 
