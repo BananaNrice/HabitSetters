@@ -65,15 +65,12 @@ export function backupDownload(path: string, url: string): Promise<string | null
  * `loaded` is false until the photo is on screen, so a placeholder can show until then.
  */
 export function useStoredImage(path: string | null | undefined, url: string | null | undefined) {
-  const [localUri, setLocalUri] = useState<string | null>(() => (path ? saved.get(path) ?? null : null));
+  // Everything is kept with the path it belongs to, so a different photo in the same place starts over.
+  const [local, setLocal] = useState<{ path: string; uri: string } | null>(null);
   const [loadedPath, setLoadedPath] = useState<string | null>(null);
   const [failedPath, setFailedPath] = useState<string | null>(null);
   const loaded = !!path && loadedPath === path;
-
-  // A different photo in the same place starts over.
-  useEffect(() => {
-    setLocalUri(path ? saved.get(path) ?? null : null);
-  }, [path]);
+  const localUri = path ? (local?.path === path ? local.uri : saved.get(path) ?? null) : null;
 
   // If the photo is slow (or failed), get it the other way.
   useEffect(() => {
@@ -81,7 +78,7 @@ export function useStoredImage(path: string | null | undefined, url: string | nu
     let cancelled = false;
     const start = () => {
       backupDownload(path, url).then((uri) => {
-        if (!cancelled && uri) setLocalUri(uri);
+        if (!cancelled && uri) setLocal({ path, uri });
       });
     };
     const timer = setTimeout(start, failedPath === path ? 0 : BACKUP_AFTER_MS);
