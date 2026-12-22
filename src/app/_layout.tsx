@@ -109,6 +109,7 @@ function Navigator() {
         <Stack.Screen name="announcements" />
         <Stack.Screen name="chat/[peer]" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="chat-reports" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="member-access" options={{ animation: 'slide_from_right' }} />
       </Stack.Protected>
     </Stack>
   );

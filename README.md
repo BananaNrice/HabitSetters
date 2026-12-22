@@ -65,6 +65,38 @@ npx eas-cli@latest submit -p ios --latest              # uploads to App Store Co
 
 The build number goes up by itself on each build (`appVersionSource: remote`). Bump `version` in `app.json` for each App Store release.
 
+## Member access (TestFlight launch, Jan 2027)
+
+Until the App Store version, members pay Coach Cher directly and she lets them in from the app: Coach tools > Today > **Member access**. She types the email they signed up with (or will sign up with) and picks 1 month or 1 year. If nobody has signed up with that email yet, it waits as an invite and starts the moment they do. She can extend or end the access she gave; App Store memberships are shown but never changed there. Code: `src/app/member-access.tsx`, `src/lib/member-access.ts`, `supabase/migrations/20261230000000_manual_memberships.sql`.
+
+Two switches turn it off. Access already given keeps working until its end date either way, and an invite made before the switch went off still starts when that person signs up.
+
+1. **Build flag** `EXPO_PUBLIC_MANUAL_MEMBERSHIPS`: `1` shows the screen; anything else hides it and its button.
+2. **Server switch** (stops older builds too), in the Supabase SQL editor:
+   ```sql
+   update public.app_switches set enabled = false where name = 'manual_memberships';  -- off
+   update public.app_switches set enabled = true  where name = 'manual_memberships';  -- back on
+   ```
+
+When payments are off, a person without a membership sees "Membership is through Coach Cher" and a **Check again** button, with no prices, links or purchase wording. With payments on, someone whose access came from Cher is never offered a purchase: Settings > Payment and membership says their membership is active.
+
+### EAS `production` values for each build
+
+| | TestFlight launch (Jan 1) | App Store (Feb 1) |
+| --- | --- | --- |
+| `EXPO_PUBLIC_PAYMENTS_ENABLED` | `0` | `1` |
+| `EXPO_PUBLIC_MANUAL_MEMBERSHIPS` | `1` | `0` |
+| `EXPO_PUBLIC_REVENUECAT_IOS_KEY` | can stay set (unused while payments are `0`) | `appl_...` |
+| Server switch | on | off (SQL above), after the last invite has signed up or been cancelled |
+| Webhook secret `REVENUECAT_ALLOW_SANDBOX` | not set | not set |
+
+```bash
+npx eas-cli@latest env:set --environment production --visibility plaintext --name EXPO_PUBLIC_PAYMENTS_ENABLED --value 0
+npx eas-cli@latest env:set --environment production --visibility plaintext --name EXPO_PUBLIC_MANUAL_MEMBERSHIPS --value 1
+```
+
+These values are read when the app is built, so change them, then make a new build.
+
 ## Design
 
 All screens follow the Option D mockup. See [DESIGN.md](DESIGN.md).
