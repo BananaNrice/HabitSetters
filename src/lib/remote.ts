@@ -186,7 +186,8 @@ export async function loadMembershipState(client: SupabaseClient, userId: string
   if (!removed.error && removed.data === true) return 'removed';
   const row = ok(await client.from('memberships').select('ends_on').eq('user_id', userId).maybeSingle()) as { ends_on: string } | null;
   if (!row) return 'none';
-  return row.ends_on < today ? 'ended' : 'active';
+  // ends_on is the first day without access, the same rule as public.has_access().
+  return row.ends_on <= today ? 'ended' : 'active';
 }
 
 /** Admin only. One member's profile, support choices, check-ins and the newest reflection they shared to the feed. */

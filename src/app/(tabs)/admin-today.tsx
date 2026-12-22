@@ -14,6 +14,7 @@ import { Colors, Type } from '@/constants/theme';
 import { useAuth } from '@/lib/auth';
 import { dayKey } from '@/lib/member-data';
 import { loadNudged, sendNudge } from '@/lib/nudges';
+import { manualMembershipsEnabled } from '@/lib/member-access';
 import { loadAdminToday } from '@/lib/remote';
 import { isReflectDay, lastPracticeDay } from '@/lib/stack';
 import { useStacks } from '@/lib/stack-data';
@@ -93,6 +94,16 @@ export default function AdminToday() {
         </Text>
       </View>
 
+      {manualMembershipsEnabled ? (
+        <PressableScale accessibilityRole="button" accessibilityLabel="Member access, add people who paid you directly" onPress={() => router.push('/member-access')} style={styles.access}>
+          <View style={styles.flex}>
+            <Text style={Type.title}>Member access</Text>
+            <Text style={Type.detail}>Add people who paid you directly</Text>
+          </View>
+          <Icon name="forward" />
+        </PressableScale>
+      ) : null}
+
       {sentTo ? (
         <Text accessibilityLiveRegion="polite" style={[Type.detail, styles.sent]}>
           Nudge sent to {sentTo}.
@@ -156,6 +167,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   title: { marginTop: 18, paddingHorizontal: 8, gap: 4 },
   tiles: { flexDirection: 'row', gap: 8, marginTop: 14 },
+  access: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 60, marginTop: 10, paddingHorizontal: 16, borderRadius: 20, backgroundColor: Colors.mist },
   reflections: { flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 14, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 20, borderWidth: 2, borderColor: Colors.ink },
   listHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 22, marginBottom: 6, paddingLeft: 8 },
   member: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: Colors.hairline },

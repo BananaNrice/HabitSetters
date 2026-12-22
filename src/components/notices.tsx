@@ -6,6 +6,8 @@ import { JoinScreen } from '@/components/payment';
 import { StatusScreen } from '@/components/status-screen';
 import { Colors, Fonts, Type } from '@/constants/theme';
 import { useAuth } from '@/lib/auth';
+import { paymentsEnabled } from '@/lib/purchases';
+import { useStacks } from '@/lib/stack-data';
 import { APPLE_SUBSCRIPTION_NOTE, APPLE_SUBSCRIPTIONS_URL, DELETE_ACCOUNT_TITLE, DELETE_ACCOUNT_WARNING, REMOVED_NOTICE } from '@/lib/legal-text';
 import { supportUrl } from '@/lib/support';
 
@@ -96,6 +98,7 @@ export function OfflineNotice({ saved, onRetry, onOpenToday }: { saved: { title:
 export function MembershipEndedNotice({ stacks, days }: { stacks: number; days: number }) {
   const [renewing, setRenewing] = useState(false);
   const { signOut } = useAuth();
+  const { reload } = useStacks();
   const askToDelete = useDeleteAccount();
   if (renewing) return <JoinScreen onBack={() => setRenewing(false)} />;
   return (
@@ -108,7 +111,11 @@ export function MembershipEndedNotice({ stacks, days }: { stacks: number; days: 
         { width: 220, left: 0, color: Colors.mist },
       ]}
       title="Your membership has ended."
-      body="Thank you for building habits with us. Your reflections and progress are safe. Renew to keep building with the community."
+      body={
+        paymentsEnabled
+          ? 'Thank you for building habits with us. Your reflections and progress are safe. Renew to keep building with the community.'
+          : 'Thank you for building habits with us. Your reflections and progress are safe. Coach Cher can renew your membership, and everything opens again once she has.'
+      }
       extra={
         stacks + days > 0 ? (
           <View style={[styles.saved, styles.stats]}>
@@ -117,7 +124,7 @@ export function MembershipEndedNotice({ stacks, days }: { stacks: number; days: 
           </View>
         ) : null
       }
-      primary={{ label: 'Renew membership', onPress: () => setRenewing(true) }}
+      primary={paymentsEnabled ? { label: 'Renew membership', onPress: () => setRenewing(true) } : { label: 'Check again', onPress: () => void reload() }}
       secondary={{ label: 'Log out', onPress: () => void signOut().catch(() => undefined) }}
       tertiary={{ label: 'Delete my account', onPress: askToDelete }}
     />
@@ -127,6 +134,7 @@ export function MembershipEndedNotice({ stacks, days }: { stacks: number; days: 
 export function NoMembershipNotice({ onSignOut }: { onSignOut: () => void }) {
   const [joining, setJoining] = useState(false);
   const askToDelete = useDeleteAccount();
+  const { reload } = useStacks();
   if (joining) return <JoinScreen onBack={() => setJoining(false)} />;
   return (
     <StatusScreen
@@ -138,8 +146,12 @@ export function NoMembershipNotice({ onSignOut }: { onSignOut: () => void }) {
         { width: 220, left: 0, color: Colors.mist },
       ]}
       title="Join HabitSetters."
-      body="Your account is ready, but you do not have a membership yet. Join to see your daily sets and be part of the community. If you were already a member, please contact us with the email address you used."
-      primary={{ label: 'See membership', onPress: () => setJoining(true) }}
+      body={
+        paymentsEnabled
+          ? 'Your account is ready, but you do not have a membership yet. Join to see your daily sets and be part of the community. If you were already a member, please contact us with the email address you used.'
+          : 'Your account is ready. Coach Cher adds each member herself, and your daily sets and the community open here once she has added you.'
+      }
+      primary={paymentsEnabled ? { label: 'See membership', onPress: () => setJoining(true) } : { label: 'Check again', onPress: () => void reload() }}
       secondary={{ label: 'Log out', onPress: onSignOut }}
       tertiary={{ label: 'Delete my account', onPress: askToDelete }}
     />

@@ -1,8 +1,8 @@
 // Join HabitSetters (D-Payment).
 // No card details are ever typed into this app. Membership is an Apple in-app subscription run
 // through RevenueCat (src/lib/purchases.ts), sold from our own screen with the App Store price.
-// A build without payments switched on (development only) says joining isn't available and never
-// mentions paying by card (Apple only allows its own payments for a digital membership).
+// A build without payments switched on (the TestFlight launch, where Coach Cher adds each member
+// herself) says membership comes from Coach Cher, with no prices, links or purchase wording.
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -22,7 +22,6 @@ import {
   type PurchasesPackage,
 } from '@/lib/purchases';
 import { useStacks } from '@/lib/stack-data';
-import { SUPPORT_EMAIL } from '@/lib/support';
 
 import { LegalDocument } from './legal-page';
 import { Button, Heading, Logo, Option, TopBar } from './ui';
@@ -30,21 +29,49 @@ import { Button, Heading, Logo, Option, TopBar } from './ui';
 export function JoinScreen({ onBack }: { onBack: () => void }) {
   // Fixed for the whole build.
   if (paymentsEnabled) return <AppleJoinScreen onBack={onBack} />;
+  return <CoachJoinScreen onBack={onBack} />;
+}
+
+/** Payments off: membership comes from Coach Cher, and opens here once she has added the member. */
+function CoachJoinScreen({ onBack }: { onBack: () => void }) {
+  const { reload, noMembership, membershipEnded, loading } = useStacks();
+  const [checking, setChecking] = useState(false);
+  const active = !loading && !noMembership && !membershipEnded;
+
+  async function check() {
+    setChecking(true);
+    try {
+      await reload();
+    } finally {
+      setChecking(false);
+    }
+  }
+
   return (
     <SafeAreaView style={styles.fill}>
       <View style={styles.page}>
         <TopBar onBack={onBack} right={<Logo />} />
         <View style={styles.title}>
-          <Heading>Join HabitSetters.</Heading>
+          <Heading>{active ? 'Your membership.' : 'Join HabitSetters.'}</Heading>
         </View>
 
         <View style={styles.note}>
-          <Text style={Type.title}>Membership is unavailable</Text>
-          <Text style={[Type.body, { marginTop: 4 }]}>Joining in the app is not available in this version. For help, please contact us at {SUPPORT_EMAIL}.</Text>
+          {active ? (
+            <>
+              <Text style={Type.title}>Your membership is active</Text>
+              <Text style={[Type.body, { marginTop: 4 }]}>Coach Cher manages your membership. For any questions about it, please reach out to her.</Text>
+            </>
+          ) : (
+            <>
+              <Text style={Type.title}>Membership is through Coach Cher</Text>
+              <Text style={[Type.body, { marginTop: 4 }]}>Coach Cher adds each member herself. Once she has added you, everything opens here.</Text>
+            </>
+          )}
         </View>
 
         <View style={styles.footer}>
-          <Button label="Back" onPress={onBack} />
+          {active ? null : <Button label="Check again" loading={checking} onPress={() => void check()} />}
+          <Button label="Back" variant={active ? 'primary' : 'text'} onPress={onBack} />
         </View>
       </View>
     </SafeAreaView>
@@ -75,9 +102,12 @@ function PlanCard({ price = FALLBACK_YEARLY, per = 'CAD per year', also }: { pri
 /** Join with an Apple subscription bought through RevenueCat. Only used when payments are switched on. */
 function AppleJoinScreen({ onBack }: { onBack: () => void }) {
   const { user } = useAuth();
-  const { reload } = useStacks();
+  const { reload, noMembership, membershipEnded, loading: stacksLoading } = useStacks();
   const userId = user?.id ?? null;
   const { isMember, loading, refresh } = useMemberEntitlement(userId);
+  // Access that Coach Cher gave (paid on her website before Feb 1, 2027) counts too, so those
+  // members are never asked to pay again in the app.
+  const hasAccessHere = !stacksLoading && !noMembership && !membershipEnded;
   const { packages, state: packageState, retry } = useMemberPackages(userId);
   const [chosenId, setChosenId] = useState<string | null>(null);
   // Yearly is first, so it is chosen until the member picks another plan.
@@ -130,6 +160,7 @@ function AppleJoinScreen({ onBack }: { onBack: () => void }) {
   }
 
   if (reading) return <LegalDocument doc={reading} onBack={() => setReading(null)} />;
+  if (hasAccessHere && !isMember) return <ActiveElsewhere onBack={onBack} />;
 
   const period = periodWords(pkg?.product.subscriptionPeriod) ?? 'year';
   const price = pkg?.product.priceString;
@@ -205,6 +236,27 @@ function AppleJoinScreen({ onBack }: { onBack: () => void }) {
             <Text style={Type.detail}>·</Text>
             <Text accessibilityRole="link" style={Type.small} onPress={() => setReading('privacy')}>Privacy policy</Text>
           </View>
+        </View>
+      </View>
+    </SafeAreaView>
+  );
+}
+
+/** An active membership that wasn't bought with this Apple account (Coach Cher gave it). */
+function ActiveElsewhere({ onBack }: { onBack: () => void }) {
+  return (
+    <SafeAreaView style={styles.fill}>
+      <View style={styles.page}>
+        <TopBar onBack={onBack} right={<Logo />} />
+        <View style={styles.title}>
+          <Heading>Your membership.</Heading>
+        </View>
+        <View style={styles.note}>
+          <Text style={Type.title}>Your membership is active</Text>
+          <Text style={[Type.body, { marginTop: 4 }]}>Coach Cher manages your membership, so there is nothing to do here. For any questions about it, please reach out to her.</Text>
+        </View>
+        <View style={styles.footer}>
+          <Button label="Back" onPress={onBack} />
         </View>
       </View>
     </SafeAreaView>
