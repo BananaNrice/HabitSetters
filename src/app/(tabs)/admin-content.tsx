@@ -1,17 +1,19 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Alert, StyleSheet, Text, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { AdminHeader, IconChip } from '@/components/admin-ui';
 import { Field } from '@/components/field';
 import { Icon } from '@/components/icons';
 import { PressableScale } from '@/components/pressable-scale';
+import { RichText, RichTextField } from '@/components/rich-text';
 import { Rise } from '@/components/rise';
-import { Body, Button, Screen, Section, Title } from '@/components/ui';
+import { Body, Button, Chip, Screen, Section, Title } from '@/components/ui';
 import { SkeletonGroup, SkeletonRow } from '@/components/skeleton';
 import { Colors, Type } from '@/constants/theme';
-import { loadAnnouncements, postAnnouncement, type Announcement } from '@/lib/chat';
+import { deleteAnnouncement, loadAnnouncements, postAnnouncement, type Announcement } from '@/lib/chat';
 import { checkVideoUrl, deletePost, loadPosts, pickPdf, pickVideo, savePost, type PickedFile, type PickedVideo, type Post } from '@/lib/posts';
+import { atTime, dayLabel, dayOptions, defaultSchedule, MINUTES, scheduleProblem, stepHour, timeLabel, whenLabel } from '@/lib/schedule';
 import { supabase } from '@/lib/supabase';
 import { useDisplayName } from '@/lib/use-display-name';
 import { useViewMode } from '@/lib/view-mode';
@@ -38,13 +40,17 @@ export default function AdminContent() {
   const [notes, setNotes] = useState<Announcement[]>([]);
   const [noting, setNoting] = useState(false);
   const [noteProblem, setNoteProblem] = useState('');
+  const [noteDone, setNoteDone] = useState('');
+  // Scheduling: off sends straight away. The day, hour and minute are in the phone's time zone.
+  const [later, setLater] = useState(false);
+  const [plan, setPlan] = useState(() => defaultSchedule(new Date()));
 
   const refresh = useCallback(async () => {
     if (!supabase) return;
     try {
       const [found, announced] = await Promise.all([loadPosts(supabase), loadAnnouncements(supabase)]);
       setPosts(found);
-      setNotes(announced.slice(0, 3));
+      setNotes(announced);
     } catch {
       setProblem('Could not load your posts. Check your connection.');
     }
@@ -55,13 +61,18 @@ export default function AdminContent() {
     }, [refresh]),
   );
 
+  const sendAt = atTime(plan.day, plan.hour, plan.minute);
+  const timeProblem = later ? scheduleProblem(sendAt, new Date()) : '';
+
   async function announce() {
-    if (!supabase || !note.trim() || noting) return;
+    if (!supabase || !note.trim() || noting || timeProblem) return;
     setNoting(true);
     try {
-      await postAnnouncement(supabase, note.trim());
+      await postAnnouncement(supabase, note.trim(), later ? sendAt : undefined);
       setNote('');
       setNoteProblem('');
+      setNoteDone(later ? `Scheduled for ${whenLabel(sendAt, new Date())}.` : 'Sent to all members.');
+      setLater(false);
       await refresh();
     } catch {
       setNoteProblem('That did not send. Check your connection and try again.');
@@ -69,6 +80,34 @@ export default function AdminContent() {
       setNoting(false);
     }
   }
+
+  function removeNote(n: Announcement) {
+    Alert.alert(
+      n.scheduled ? 'Delete this scheduled announcement?' : 'Delete this announcement?',
+      n.scheduled ? 'It will not be sent. This cannot be undone.' : 'Members will no longer see it. This cannot be undone.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: async () => {
+            if (!supabase) return;
+            try {
+              await deleteAnnouncement(supabase, n.id);
+              setNoteDone('');
+              await refresh();
+            } catch {
+              setNoteProblem('Could not delete that announcement. Try again.');
+            }
+          },
+        },
+      ],
+    );
+  }
+
+  const scheduled = notes.filter((n) => n.scheduled).reverse();
+  const sent = notes.filter((n) => !n.scheduled).slice(0, 5);
+  const today = new Date();
 
   function reset() {
     setEditing(null);
@@ -166,14 +205,58 @@ export default function AdminContent() {
       <AdminHeader name={name} onMemberView={() => setAdminView(false)} />
       <Title title="Announcement.">Members see it behind the bell on Today, and get a push notification.</Title>
       <Rise index={0} style={styles.form}>
-        <Field label="Announcement" placeholder="Write a note to all members" value={note} onChangeText={setNote} multiline maxLength={5000} />
-        {noteProblem ? <Text accessibilityRole="alert" style={[Type.detail, { color: Colors.error }]}>{noteProblem}</Text> : null}
-        <Button label="Send announcement" onPress={announce} disabled={!note.trim()} loading={noting} />
-        {notes.map((n) => (
-          <View key={n.id} style={styles.sent}>
-            <Text style={Type.label}>Sent {short(n.createdAt)}</Text>
-            <Text numberOfLines={3} style={Type.body}>{n.body}</Text>
+        <RichTextField
+          label="Announcement"
+          placeholder="Write a note to all members"
+          value={note}
+          onChangeText={(text) => {
+            setNote(text);
+            setNoteDone('');
+          }}
+          maxLength={5000}
+        />
+        <View style={styles.chips}>
+          <Chip label="Send now" selected={!later} onPress={() => setLater(false)} />
+          <Chip label="Schedule for later" selected={later} onPress={() => setLater(true)} />
+        </View>
+        {later ? (
+          <View style={styles.schedule}>
+            <Text style={Type.label}>Day</Text>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.days} keyboardShouldPersistTaps="handled">
+              {dayOptions(today).map((day) => (
+                <Chip key={day.toDateString()} label={dayLabel(day, today)} selected={day.toDateString() === plan.day.toDateString()} onPress={() => setPlan((p) => ({ ...p, day }))} />
+              ))}
+            </ScrollView>
+            <Text style={Type.label}>Time</Text>
+            <View style={styles.time}>
+              <PressableScale accessibilityRole="button" accessibilityLabel="An hour earlier" onPress={() => setPlan((p) => ({ ...p, hour: stepHour(p.hour, -1) }))} style={styles.round}>
+                <Icon name="back" size={18} />
+              </PressableScale>
+              <Text accessibilityLiveRegion="polite" style={[Type.section, styles.clock]}>{timeLabel(plan.hour, plan.minute)}</Text>
+              <PressableScale accessibilityRole="button" accessibilityLabel="An hour later" onPress={() => setPlan((p) => ({ ...p, hour: stepHour(p.hour, 1) }))} style={styles.round}>
+                <Icon name="next" size={18} />
+              </PressableScale>
+            </View>
+            <View style={styles.chips}>
+              {MINUTES.map((m) => (
+                <Chip key={m} label={`:${String(m).padStart(2, '0')}`} selected={plan.minute === m} onPress={() => setPlan((p) => ({ ...p, minute: m }))} />
+              ))}
+            </View>
+            <Text style={[Type.detail, timeProblem ? { color: Colors.error } : null]}>
+              {timeProblem || `Members see it, and get the push, ${whenLabel(sendAt, today)}.`}
+            </Text>
           </View>
+        ) : null}
+        {noteProblem ? <Text accessibilityRole="alert" style={[Type.detail, { color: Colors.error }]}>{noteProblem}</Text> : null}
+        {noteDone ? <Text accessibilityLiveRegion="polite" style={[Type.detail, { color: Colors.success }]}>{noteDone}</Text> : null}
+        <Button label={later ? 'Schedule announcement' : 'Send announcement'} onPress={announce} disabled={!note.trim() || Boolean(timeProblem)} loading={noting} />
+        {scheduled.length ? <Section>Scheduled</Section> : null}
+        {scheduled.map((n) => (
+          <NoteCard key={n.id} note={n} label={`Goes out ${whenLabel(new Date(n.at), today)}`} onDelete={() => removeNote(n)} />
+        ))}
+        {sent.length ? <Section>Sent</Section> : null}
+        {sent.map((n) => (
+          <NoteCard key={n.id} note={n} label={`Sent ${short(n.at)}`} onDelete={() => removeNote(n)} />
         ))}
       </Rise>
 
@@ -183,7 +266,7 @@ export default function AdminContent() {
 
       <Rise index={1} style={styles.form}>
         <Field label="Post title" placeholder="For example: Week 2 check-in" value={title} onChangeText={setTitle} maxLength={120} />
-        <Field label="Message" placeholder="Write to your members" value={body} onChangeText={setBody} multiline maxLength={5000} />
+        <RichTextField label="Message" placeholder="Write to your members" value={body} onChangeText={setBody} maxLength={5000} />
         {showVideo ? (
           <Field
             label="Video link"
@@ -265,12 +348,33 @@ export default function AdminContent() {
   );
 }
 
+function NoteCard({ note, label, onDelete }: { note: Announcement; label: string; onDelete: () => void }) {
+  return (
+    <View style={[styles.sent, note.scheduled && styles.waiting]}>
+      <View style={styles.noteTop}>
+        <Text style={[Type.label, styles.flex]}>{label}</Text>
+        <PressableScale accessibilityRole="button" accessibilityLabel={note.scheduled ? 'Delete this scheduled announcement' : 'Delete this announcement'} onPress={onDelete} style={[styles.round, styles.small]}>
+          <Icon name="trash" size={18} />
+        </PressableScale>
+      </View>
+      <RichText text={note.body} numberOfLines={3} style={Type.body} />
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   form: { marginTop: 18, gap: 14 },
   chips: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
   fileRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48, paddingHorizontal: 16, borderRadius: 20, backgroundColor: Colors.mist },
   sent: { gap: 4, paddingVertical: 12, paddingHorizontal: 16, borderRadius: 20, backgroundColor: Colors.mist },
+  waiting: { backgroundColor: Colors.white, borderWidth: 1.5, borderColor: Colors.gold, borderStyle: 'dashed' },
+  noteTop: { flexDirection: 'row', alignItems: 'center', gap: 8, marginVertical: -6 },
+  small: { backgroundColor: Colors.white },
+  schedule: { gap: 10, padding: 16, borderRadius: 20, backgroundColor: Colors.mist },
+  days: { gap: 8, paddingRight: 8 },
+  time: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  clock: { minWidth: 110, textAlign: 'center' },
   item: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 12 },
   divider: { borderTopWidth: 1, borderTopColor: Colors.hairline },
   round: { width: 44, height: 44, borderRadius: 22, backgroundColor: Colors.pill, alignItems: 'center', justifyContent: 'center' },

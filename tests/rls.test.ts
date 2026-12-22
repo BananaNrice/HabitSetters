@@ -725,3 +725,86 @@ test('nudges: only the coach, once a day, into the coach chat with one push that
     `);
   }
 });
+
+test('announcements: scheduled ones stay hidden from members and push once when due; the coach can delete', async () => {
+  const S = '00000000-0000-0000-0000-00000000004a';
+  await signUp(S, 'Schedule Member', '1990-08-08');
+  await db.exec(`
+    insert into public.memberships values ('${S}', current_date - 1, current_date + 365);
+    insert into public.push_tokens (token, user_id) values ('ExponentPushToken[schedule-test]', '${S}');
+    create table public.push_log (sent jsonb);
+    create or replace function net.http_post(url text, body jsonb default '{}', params jsonb default '{}', headers jsonb default '{}', timeout_milliseconds integer default 5000)
+      returns bigint language sql as $$ insert into public.push_log values (body) returning 0::bigint $$;
+  `);
+  try {
+    await as(COACH, async () => {
+      await db.query(`insert into public.announcements (body) values ('Now: **bold** and ==bright==')`);
+      await db.query(`insert into public.announcements (body, publish_at) values ('Later', now() + interval '1 day')`);
+      await assert.rejects(db.query(`insert into public.announcements (body, publish_at) values ('Too far', now() + interval '2 years')`));
+      // The coach sees both.
+      assert.equal(await count('select 1 from public.announcements'), 2);
+    });
+
+    // One push so far, for the one sent now, with the marks taken out.
+    let pushes = (await db.query<{ sent: { body: string }[] }>('select sent from public.push_log')).rows;
+    assert.equal(pushes.length, 1);
+    assert.equal(pushes[0].sent[0].body, 'Now: bold and bright');
+
+    // A member only sees the one whose time has come, and cannot schedule or delete.
+    await as(S, async () => {
+      assert.equal(await count('select 1 from public.announcements'), 1);
+      assert.equal(await count(`select 1 from public.announcements where body = 'Later'`), 0);
+      await assert.rejects(db.query(`insert into public.announcements (body) values ('x')`));
+      await db.query('delete from public.announcements');
+    });
+    assert.equal(await count('select 1 from public.announcements'), 2);
+
+    // Nothing is due yet, so the minute check sends nothing.
+    assert.equal((await db.query<{ n: number }>('select public.push_due_announcements() as n')).rows[0].n, 0);
+    // Once its time comes, the member sees it and the check sends it, once.
+    await db.exec(`update public.announcements set publish_at = now() - interval '1 minute' where body = 'Later'`);
+    await as(S, async () => assert.equal(await count('select 1 from public.announcements'), 2));
+    assert.equal((await db.query<{ n: number }>('select public.push_due_announcements() as n')).rows[0].n, 1);
+    assert.equal((await db.query<{ n: number }>('select public.push_due_announcements() as n')).rows[0].n, 0);
+    pushes = (await db.query<{ sent: { body: string }[] }>('select sent from public.push_log')).rows;
+    assert.equal(pushes.length, 2);
+    assert.equal(pushes[1].sent[0].body, 'Later');
+
+    // Only the server runs the check.
+    await as(S, () => assert.rejects(db.query('select public.push_due_announcements()')));
+
+    // The coach deletes both.
+    await as(COACH, async () => {
+      await db.query('delete from public.announcements');
+      assert.equal(await count('select 1 from public.announcements'), 0);
+    });
+  } finally {
+    await db.exec(`
+      create or replace function net.http_post(url text, body jsonb default '{}', params jsonb default '{}', headers jsonb default '{}', timeout_milliseconds integer default 5000)
+        returns bigint language sql as $$ select 0::bigint $$;
+      drop table public.push_log;
+      delete from auth.users where id = '${S}';
+    `);
+  }
+});
+
+test('resources: each member records and sees only what they opened; the coach cannot see it', async () => {
+  const post = (await as(COACH, () => db.query<{ id: string }>(`insert into public.posts (title) values ('Week 1') returning id`))).rows[0].id;
+  try {
+    await as(A, async () => {
+      await db.query('insert into public.post_reads (post_id) values ($1)', [post]);
+      // Again is refused, and the app ignores that.
+      await assert.rejects(db.query('insert into public.post_reads (post_id) values ($1)', [post]));
+      await db.query('insert into public.post_reads (user_id, post_id) values ($1, $2) on conflict do nothing', [A, post]);
+      await assert.rejects(db.query('insert into public.post_reads (user_id, post_id) values ($1, $2)', [B, post]));
+      assert.equal(await count('select 1 from public.post_reads'), 1);
+    });
+    await as(B, async () => assert.equal(await count('select 1 from public.post_reads'), 0));
+    await as(COACH, async () => assert.equal(await count('select 1 from public.post_reads'), 0));
+    // Deleting the resource removes the record too.
+    await as(COACH, () => db.query('delete from public.posts where id = $1', [post]));
+    assert.equal(await count('select 1 from public.post_reads'), 0);
+  } finally {
+    await db.query('delete from public.posts where id = $1', [post]);
+  }
+});
