@@ -6,6 +6,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { Colors, Fonts } from '@/constants/theme';
 import { useAvatar } from '@/lib/avatars';
 import { initials } from '@/lib/member-data';
+import { useStoredImage } from '@/lib/stored-image';
 
 type Props = {
   /** A user id, or 'coach' for the coach. */
@@ -22,6 +23,8 @@ type Props = {
 
 export function PersonAvatar({ peer, name, isCoach, size = 48, selected, color, ring }: Props) {
   const photo = useAvatar(peer);
+  // Slow photos are fetched another way after a few seconds (see stored-image.ts).
+  const image = useStoredImage(photo?.path, photo?.url);
   return (
     <View
       accessibilityElementsHidden
@@ -33,14 +36,17 @@ export function PersonAvatar({ peer, name, isCoach, size = 48, selected, color, 
         selected && styles.selected,
       ]}>
       <Text maxFontSizeMultiplier={1.2} style={[styles.text, { fontSize: Math.round(size * 0.36) }]}>{initials(name)}</Text>
-      {photo ? (
+      {image.source ? (
         <Image
-          source={{ uri: photo.url, cacheKey: photo.path }}
+          source={image.source}
           style={StyleSheet.absoluteFill}
           contentFit="cover"
           transition={150}
           cachePolicy="memory-disk"
-          recyclingKey={photo.path}
+          recyclingKey={photo?.path}
+          priority="high"
+          onLoad={image.onLoad}
+          onError={image.onError}
         />
       ) : null}
     </View>

@@ -110,6 +110,30 @@ export function recheckAvatars() {
   for (const id of photos.keys()) request(id);
 }
 
+/**
+ * Puts a person's new photo in place straight away (after they change it on this phone), so every
+ * avatar on screen switches to it without waiting for the next check. Null when they removed it.
+ */
+export function setAvatar(id: string, photo: AvatarPhoto | null) {
+  const now = Date.now();
+  if (photo) signedAt.set(photo.path, now);
+  const any = store(id, photo, now);
+  // The same person may also be on screen as 'coach'; check that entry again to keep it right.
+  if (photos.has(COACH_PEER)) {
+    fetchedAt.delete(COACH_PEER);
+    request(COACH_PEER);
+  }
+  if (any) changed();
+}
+
+/** Makes a signed link for a profile photo that was just saved. */
+export async function linkForAvatar(path: string): Promise<string | null> {
+  const client = supabase;
+  if (!client) return null;
+  const { data } = await client.storage.from(AVATAR_BUCKET).createSignedUrl(path, LINK_SECONDS);
+  return data?.signedUrl ?? null;
+}
+
 /** Forgets one person's photo so it is fetched again (after they change it). */
 export function forgetAvatar(id: string) {
   photos.delete(id);

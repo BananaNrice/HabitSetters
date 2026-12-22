@@ -1,3 +1,4 @@
+import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, Alert, StyleSheet, Text, View } from 'react-native';
@@ -9,9 +10,9 @@ import { Rise } from '@/components/rise';
 import { Button, Detail, Footer, Label, Option, Screen, TopBar } from '@/components/ui';
 import { Colors, Fonts } from '@/constants/theme';
 import { useAuth } from '@/lib/auth';
-import { forgetAvatar, useAvatar } from '@/lib/avatars';
+import { forgetAvatar, linkForAvatar, setAvatar, useAvatar } from '@/lib/avatars';
 import { SUPPORT_STYLES } from '@/lib/member-data';
-import { pickProfilePhoto, removeProfilePhoto, saveProfilePhoto } from '@/lib/photos';
+import { pickProfilePhoto, removeProfilePhoto, saveProfilePhoto, shrinkProfilePhoto } from '@/lib/photos';
 import { useMemberData } from '@/lib/store';
 import { supabase } from '@/lib/supabase';
 import { useDisplayName } from '@/lib/use-display-name';
@@ -26,40 +27,55 @@ export default function EditProfile() {
   const { user } = useAuth();
   const me = user?.id ?? '';
   const photo = useAvatar(me);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<'saving' | 'removing' | null>(null);
+  // The new photo, shown from this phone while it uploads, so the change shows at once.
+  const [preview, setPreview] = useState<string | null>(null);
+  const [photoNote, setPhotoNote] = useState('');
   const [photoProblem, setPhotoProblem] = useState('');
 
   async function choosePhoto(source: 'library' | 'camera') {
     if (!supabase || !me) return;
     setPhotoProblem('');
+    setPhotoNote('');
     try {
       const picked = await pickProfilePhoto(source);
       if (!picked) return;
-      setBusy(true);
-      await saveProfilePhoto(supabase, me, picked, photo?.path ?? null);
-      forgetAvatar(me);
+      setBusy('saving');
+      const small = await shrinkProfilePhoto(picked);
+      setPreview(small.uri);
+      const path = await saveProfilePhoto(supabase, me, small, photo?.path ?? null);
+      // Every avatar in the app switches to the new photo now, not at the next check.
+      const url = await linkForAvatar(path).catch(() => null);
+      if (url) setAvatar(me, { path, url });
+      else forgetAvatar(me);
+      setPhotoNote('Photo saved. It now shows on your profile, in chats and in the feed.');
     } catch (error) {
       setPhotoProblem(error instanceof Error && error.message === 'camera-denied'
         ? 'Allow camera access in Settings to take a photo.'
         : 'Could not save your photo. Check your connection and try again.');
     } finally {
-      setBusy(false);
+      setPreview(null);
+      setBusy(null);
     }
   }
 
   async function dropPhoto() {
     if (!supabase || !me) return;
-    setBusy(true);
+    setBusy('removing');
     setPhotoProblem('');
+    setPhotoNote('');
     try {
       await removeProfilePhoto(supabase, me, photo?.path ?? null);
-      forgetAvatar(me);
+      setAvatar(me, null);
+      setPhotoNote('Photo removed.');
     } catch {
       setPhotoProblem('Could not remove your photo. Try again.');
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   }
+
+  const photoButton = busy === 'saving' ? 'Saving photo…' : busy === 'removing' ? 'Removing photo…' : photo ? 'Change photo' : 'Add photo';
 
   function photoOptions() {
     Alert.alert('Profile photo', 'Everyone in the HabitSetters community can see it.', [
@@ -82,10 +98,12 @@ export default function EditProfile() {
         <PressableScale
           accessibilityRole="button"
           accessibilityLabel={photo ? 'Change profile photo' : 'Add profile photo'}
-          disabled={busy}
+          accessibilityState={{ busy: !!busy, disabled: !!busy }}
+          disabled={!!busy}
           onPress={photoOptions}
           style={styles.photo}>
           <PersonAvatar peer={me} name={name} size={84} color={Colors.butter} />
+          {preview ? <Image source={{ uri: preview }} style={styles.preview} contentFit="cover" /> : null}
           {busy ? (
             <View style={styles.busy}>
               <ActivityIndicator color={Colors.white} />
@@ -93,10 +111,10 @@ export default function EditProfile() {
           ) : null}
         </PressableScale>
         <View style={styles.flex}>
-          <PressableScale accessibilityRole="button" disabled={busy} onPress={photoOptions} style={styles.photoButton}>
-            <Text style={styles.photoButtonText}>{photo ? 'Change photo' : 'Add photo'}</Text>
+          <PressableScale accessibilityRole="button" disabled={!!busy} onPress={photoOptions} style={styles.photoButton}>
+            <Text style={[styles.photoButtonText, busy && styles.photoButtonBusy]}>{photoButton}</Text>
           </PressableScale>
-          <Detail>{photoProblem || 'Shows in chats, the feed and your profile.'}</Detail>
+          <Detail>{photoProblem || photoNote || 'Shows in chats, the feed and your profile.'}</Detail>
         </View>
       </View>
       <View style={styles.fields}>
@@ -123,9 +141,11 @@ const styles = StyleSheet.create({
   inset: { marginHorizontal: 8 },
   person: { flexDirection: 'row', alignItems: 'center', gap: 16, paddingHorizontal: 8, marginTop: 20 },
   photo: { width: 84, height: 84, borderRadius: 42 },
+  preview: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, borderRadius: 42 },
   busy: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, borderRadius: 42, backgroundColor: 'rgba(0,0,0,0.35)', alignItems: 'center', justifyContent: 'center' },
   photoButton: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center' },
   photoButtonText: { fontFamily: Fonts.strong, fontSize: 16, color: Colors.ink, textDecorationLine: 'underline' },
+  photoButtonBusy: { textDecorationLine: 'none', color: Colors.muted },
   fields: { marginTop: 20, marginHorizontal: 8, gap: 20 },
   support: { marginTop: 20, gap: 8 },
 });

@@ -26,6 +26,7 @@ import { Icon } from './icons';
 import { PersonAvatar } from './person-avatar';
 import { PressableScale } from './pressable-scale';
 import { Skeleton, SkeletonGroup } from './skeleton';
+import { StoredPhoto } from './stored-photo';
 import { Heading } from './ui';
 
 const time = (iso: string) => {
@@ -326,15 +327,14 @@ export function Feed({ coach }: { coach: boolean }) {
                 <View style={styles.photos}>
                   {p.photos.map((path) => (
                     <View key={path} style={[styles.photoBox, p.photos.length === 1 && styles.photoOne]}>
-                      {urls[path] ? (
-                        <PressableScale
-                          accessibilityRole="imagebutton"
-                          accessibilityLabel={`Photo shared by ${p.authorName}. Tap to see it full size.`}
-                          onPress={() => setViewing({ url: urls[path], path, who: p.authorName })}
-                          style={styles.photo}>
-                          <Image source={{ uri: urls[path], cacheKey: path }} style={styles.photo} contentFit="cover" transition={150} recyclingKey={path} />
-                        </PressableScale>
-                      ) : null}
+                      <PressableScale
+                        accessibilityRole="imagebutton"
+                        accessibilityLabel={`Photo shared by ${p.authorName}. Tap to see it full size.`}
+                        disabled={!urls[path]}
+                        onPress={() => setViewing({ url: urls[path], path, who: p.authorName })}
+                        style={styles.photo}>
+                        <StoredPhoto path={path} url={urls[path]} style={styles.photo} />
+                      </PressableScale>
                     </View>
                   ))}
                 </View>
@@ -432,7 +432,7 @@ export function Feed({ coach }: { coach: boolean }) {
             <Icon name="close" size={22} color={Colors.white} />
           </PressableScale>
           {viewing ? (
-            <Image accessibilityLabel={`Photo shared by ${viewing.who}`} source={{ uri: viewing.url, cacheKey: viewing.path }} style={styles.fill} contentFit="contain" />
+            <StoredPhoto accessibilityLabel={`Photo shared by ${viewing.who}`} path={viewing.path} url={viewing.url} style={styles.fill} contentFit="contain" />
           ) : null}
         </SafeAreaView>
       </Modal>
