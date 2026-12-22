@@ -379,3 +379,44 @@ test('email links: a reset link signs in for a new password, an expired one says
   assert.deepEqual(parseAuthLink('habitsetters://chat/coach'), { kind: 'none' });
   assert.deepEqual(parseAuthLink(null), { kind: 'none' });
 });
+
+test('email links: a link whose "#" arrives as %23 still signs in', async () => {
+  const { parseAuthLink } = await import('../src/lib/auth-link');
+  assert.deepEqual(parseAuthLink('habitsetters://reset-password%23access_token=a&refresh_token=r&type=recovery'), {
+    kind: 'session', accessToken: 'a', refreshToken: 'r', type: 'recovery',
+  });
+});
+
+test('reset requests: the message says what really happened', async () => {
+  const { resetRequestProblem, isNetworkError } = await import('../src/lib/auth-errors');
+  // What Supabase sent Jim on Dec 21 when he asked again within a minute.
+  const wait = resetRequestProblem({ name: 'AuthApiError', status: 429, code: 'over_email_send_rate_limit', message: 'For security purposes, you can only request this after 35 seconds.' });
+  assert.equal(wait.wait, 35);
+  assert.match(wait.message, /another link in 35 seconds/);
+  assert.equal(resetRequestProblem({ status: 429, message: 'For security purposes, you can only request this after 1 second.' }).message, 'For your security, you can ask for another link in 1 second.');
+  const hourly = resetRequestProblem({ status: 429, code: 'over_email_send_rate_limit', message: 'email rate limit exceeded' });
+  assert.equal(hourly.wait, null);
+  assert.match(hourly.message, /Too many reset emails/);
+  assert.match(resetRequestProblem({ name: 'AuthRetryableFetchError', status: 0, message: 'Network request failed' }).message, /Check your connection/);
+  assert.match(resetRequestProblem({ status: 400, code: 'email_address_not_authorized', message: 'Email address not authorized' }).message, /support@habitsetters.com/);
+  assert.match(resetRequestProblem({ status: 500, message: 'Error sending recovery email' }).message, /try again in a minute/);
+  assert.equal(isNetworkError({ name: 'AuthApiError', status: 403, message: 'Session from session_id claim in JWT does not exist' }), false);
+});
+
+test('reset links: a dropped connection is tried again, a used link is not', async () => {
+  const { retryOnNetwork } = await import('../src/lib/auth-errors');
+  let calls = 0;
+  const ok = await retryOnNetwork(async () => {
+    calls += 1;
+    return { error: calls < 3 ? { name: 'AuthRetryableFetchError', status: 0, message: 'Network request failed' } : null };
+  }, 3, 0);
+  assert.equal(ok.error, null);
+  assert.equal(calls, 3);
+  calls = 0;
+  const used = await retryOnNetwork(async () => {
+    calls += 1;
+    return { error: { name: 'AuthApiError', status: 403, message: 'invalid JWT' } };
+  }, 3, 0);
+  assert.ok(used.error);
+  assert.equal(calls, 1);
+});

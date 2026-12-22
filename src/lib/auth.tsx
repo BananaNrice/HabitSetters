@@ -2,6 +2,7 @@ import * as Linking from 'expo-linking';
 import { createContext, use, useEffect, useRef, useState, type PropsWithChildren } from 'react';
 import { Alert } from 'react-native';
 
+import { isNetworkError, LINK_OFFLINE_MESSAGE, LINK_USED_MESSAGE, retryOnNetwork } from './auth-errors';
 import { parseAuthLink } from './auth-link';
 
 import { clearMemberData } from './store';
@@ -105,12 +106,29 @@ export function AuthProvider({ children }: PropsWithChildren) {
       }
       // Set first, so the app goes straight to the new-password screen once the session is in.
       if (link.type === 'recovery') setRecovering(true);
-      const { error } = await client.auth.setSession({ access_token: link.accessToken, refresh_token: link.refreshToken });
-      if (error) {
+      const finish = async () => {
+        // The link's one-time code was already spent when the browser opened it, so this is the
+        // only chance to sign in with it. A phone that has just woken the app often has no
+        // connection for a moment, so try a few times before giving up.
+        const { error } = await retryOnNetwork(async (): Promise<{ error: unknown }> => {
+          try {
+            return await client.auth.setSession({ access_token: link.accessToken, refresh_token: link.refreshToken });
+          } catch (e) {
+            return { error: e };
+          }
+        });
+        if (!error) return;
+        if (isNetworkError(error)) {
+          Alert.alert('No connection', LINK_OFFLINE_MESSAGE, [
+            { text: 'Cancel', style: 'cancel', onPress: () => setRecovering(false) },
+            { text: 'Try again', onPress: () => void finish() },
+          ]);
+          return;
+        }
         setRecovering(false);
-        Alert.alert('This link can’t be used', 'This link has expired or has already been used. Please request a new one.');
-        return;
-      }
+        Alert.alert('This link can’t be used', LINK_USED_MESSAGE);
+      };
+      await finish();
     };
     Linking.getInitialURL().then(open).catch(() => undefined);
     const sub = Linking.addEventListener('url', ({ url }) => void open(url));
