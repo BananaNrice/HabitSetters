@@ -773,7 +773,38 @@ test('announcements: scheduled ones stay hidden from members and push once when 
     // Only the server runs the check.
     await as(S, () => assert.rejects(db.query('select public.push_due_announcements()')));
 
-    // The coach deletes both.
+    // Editing: the coach changes the words of a sent one, and members get no second push.
+    await as(COACH, async () => {
+      const edited = await db.query(`update public.announcements set body = 'Later, fixed' where body = 'Later' returning id`);
+      assert.equal(edited.rows.length, 1);
+      // Once it has gone out, its time cannot be moved by the app (the app only moves unsent ones).
+      const moved = await db.query(`update public.announcements set publish_at = now() + interval '1 hour' where body = 'Later, fixed' and pushed_at is null returning id`);
+      assert.equal(moved.rows.length, 0);
+    });
+    assert.equal(await count('select 1 from public.push_log'), 2);
+    assert.equal((await db.query<{ n: number }>('select public.push_due_announcements() as n')).rows[0].n, 0);
+    // A member cannot edit.
+    await as(S, async () => {
+      await db.query(`update public.announcements set body = 'hacked'`);
+    });
+    assert.equal(await count(`select 1 from public.announcements where body = 'hacked'`), 0);
+
+    // A scheduled one moved to a new time and reworded goes out once, at the new time, with the new words.
+    await as(COACH, async () => {
+      await db.query(`insert into public.announcements (body, publish_at) values ('Draft', now() + interval '2 days')`);
+      const moved = await db.query(`update public.announcements set body = 'Moved', publish_at = now() + interval '3 hours' where body = 'Draft' and pushed_at is null returning id`);
+      assert.equal(moved.rows.length, 1);
+    });
+    assert.equal(await count('select 1 from public.push_log'), 2);
+    assert.equal((await db.query<{ n: number }>('select public.push_due_announcements() as n')).rows[0].n, 0);
+    await db.exec(`update public.announcements set publish_at = now() - interval '1 minute' where body = 'Moved'`);
+    assert.equal((await db.query<{ n: number }>('select public.push_due_announcements() as n')).rows[0].n, 1);
+    assert.equal((await db.query<{ n: number }>('select public.push_due_announcements() as n')).rows[0].n, 0);
+    pushes = (await db.query<{ sent: { body: string }[] }>('select sent from public.push_log')).rows;
+    assert.equal(pushes.length, 3);
+    assert.equal(pushes[2].sent[0].body, 'Moved');
+
+    // The coach deletes them all.
     await as(COACH, async () => {
       await db.query('delete from public.announcements');
       assert.equal(await count('select 1 from public.announcements'), 0);

@@ -30,6 +30,32 @@ export async function postAnnouncement(client: SupabaseClient, body: string, pub
   ok(await client.from('announcements').insert(publishAt ? { body, publish_at: publishAt.toISOString() } : { body }).select('id'));
 }
 
+/**
+ * Coaches only. Changes the words of an announcement. Editing never sends a second push: the push
+ * goes out once, when the announcement is posted or its scheduled time comes.
+ *
+ * For a scheduled one, `publishAt` moves it to a new time, or `'now'` sends it at the next minute
+ * check. The time only moves while it has not gone out yet, so a push can never go twice. If it went
+ * out while the coach was editing, the new words are still saved and `timeKept` is true.
+ */
+export async function updateAnnouncement(
+  client: SupabaseClient,
+  id: string,
+  body: string,
+  publishAt?: Date | 'now',
+): Promise<{ timeKept: boolean }> {
+  if (publishAt) {
+    const at = publishAt === 'now' ? new Date() : publishAt;
+    const moved = ok(
+      await client.from('announcements').update({ body, publish_at: at.toISOString() }).eq('id', id).is('pushed_at', null).select('id'),
+    ) as { id: string }[] | null;
+    if (moved?.length) return { timeKept: false };
+  }
+  const rows = ok(await client.from('announcements').update({ body }).eq('id', id).select('id')) as { id: string }[] | null;
+  if (!rows?.length) throw new Error('Could not save that announcement.');
+  return { timeKept: Boolean(publishAt) };
+}
+
 /** Coaches only. Members stop seeing it; a scheduled one is never sent. */
 export async function deleteAnnouncement(client: SupabaseClient, id: string) {
   const rows = ok(await client.from('announcements').delete().eq('id', id).select('id')) as { id: string }[] | null;

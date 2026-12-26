@@ -11,9 +11,9 @@ import { Rise } from '@/components/rise';
 import { Body, Button, Chip, Screen, Section, Title } from '@/components/ui';
 import { SkeletonGroup, SkeletonRow } from '@/components/skeleton';
 import { Colors, Type } from '@/constants/theme';
-import { deleteAnnouncement, loadAnnouncements, postAnnouncement, type Announcement } from '@/lib/chat';
+import { deleteAnnouncement, loadAnnouncements, postAnnouncement, updateAnnouncement, type Announcement } from '@/lib/chat';
 import { checkVideoUrl, deletePost, loadPosts, pickPdf, pickVideo, savePost, type PickedFile, type PickedVideo, type Post } from '@/lib/posts';
-import { atTime, dayLabel, dayOptions, defaultSchedule, MINUTES, scheduleProblem, stepHour, timeLabel, whenLabel } from '@/lib/schedule';
+import { atTime, dayLabel, dayOptions, defaultSchedule, MINUTES, planFor, scheduleProblem, stepHour, timeLabel, whenLabel } from '@/lib/schedule';
 import { supabase } from '@/lib/supabase';
 import { useDisplayName } from '@/lib/use-display-name';
 import { useViewMode } from '@/lib/view-mode';
@@ -44,6 +44,8 @@ export default function AdminContent() {
   // Scheduling: off sends straight away. The day, hour and minute are in the phone's time zone.
   const [later, setLater] = useState(false);
   const [plan, setPlan] = useState(() => defaultSchedule(new Date()));
+  // The announcement being edited, if any. Editing never sends a second push.
+  const [editingNote, setEditingNote] = useState<Announcement | null>(null);
 
   const refresh = useCallback(async () => {
     if (!supabase) return;
@@ -62,20 +64,59 @@ export default function AdminContent() {
   );
 
   const sendAt = atTime(plan.day, plan.hour, plan.minute);
-  const timeProblem = later ? scheduleProblem(sendAt, new Date()) : '';
+  // A scheduled announcement being edited keeps its time unless the coach picks another one.
+  const timeUnchanged = Boolean(editingNote?.scheduled && later && sendAt.getTime() === new Date(editingNote.at).getTime());
+  const timeProblem = later && !timeUnchanged ? scheduleProblem(sendAt, new Date()) : '';
+
+  function editNote(n: Announcement) {
+    setEditingNote(n);
+    setNote(n.body);
+    setNoteProblem('');
+    setNoteDone('');
+    setLater(n.scheduled);
+    setPlan(n.scheduled ? planFor(new Date(n.at)) : defaultSchedule(new Date()));
+  }
+
+  function stopEditingNote() {
+    setEditingNote(null);
+    setNote('');
+    setNoteProblem('');
+    setLater(false);
+    setPlan(defaultSchedule(new Date()));
+  }
+
+  async function saveNoteEdit(n: Announcement) {
+    if (!supabase) return;
+    const publishAt = !n.scheduled || timeUnchanged ? undefined : later ? sendAt : 'now';
+    const { timeKept } = await updateAnnouncement(supabase, n.id, note.trim(), publishAt);
+    stopEditingNote();
+    setNoteDone(
+      timeKept
+        ? 'Saved. It had already gone out, so its time stayed the same.'
+        : !n.scheduled
+          ? 'Saved. Members see the new words, with no new notification.'
+          : publishAt === 'now'
+            ? 'Saved. It goes out to all members within a minute.'
+            : `Saved. It goes out ${whenLabel(later ? sendAt : new Date(n.at), new Date())}.`,
+    );
+  }
 
   async function announce() {
     if (!supabase || !note.trim() || noting || timeProblem) return;
     setNoting(true);
     try {
-      await postAnnouncement(supabase, note.trim(), later ? sendAt : undefined);
-      setNote('');
-      setNoteProblem('');
-      setNoteDone(later ? `Scheduled for ${whenLabel(sendAt, new Date())}.` : 'Sent to all members.');
-      setLater(false);
+      if (editingNote) {
+        await saveNoteEdit(editingNote);
+      } else {
+        await postAnnouncement(supabase, note.trim(), later ? sendAt : undefined);
+        setNote('');
+        setNoteProblem('');
+        setNoteDone(later ? `Scheduled for ${whenLabel(sendAt, new Date())}.` : 'Sent to all members.');
+        setLater(false);
+      }
       await refresh();
     } catch {
-      setNoteProblem('That did not send. Check your connection and try again.');
+      setNoteProblem(editingNote ? 'That did not save. Check your connection and try again.' : 'That did not send. Check your connection and try again.');
     } finally {
       setNoting(false);
     }
@@ -94,6 +135,7 @@ export default function AdminContent() {
             if (!supabase) return;
             try {
               await deleteAnnouncement(supabase, n.id);
+              if (editingNote?.id === n.id) stopEditingNote();
               setNoteDone('');
               await refresh();
             } catch {
@@ -203,7 +245,11 @@ export default function AdminContent() {
   return (
     <Screen>
       <AdminHeader name={name} onMemberView={() => setAdminView(false)} />
-      <Title title="Announcement.">Members see it behind the bell on Today, and get a push notification.</Title>
+      <Title title={editingNote ? 'Edit announcement.' : 'Announcement.'}>
+        {editingNote && !editingNote.scheduled
+          ? 'Members already got the push notification. Saving changes the words they see, with no new notification.'
+          : 'Members see it behind the bell on Today, and get a push notification.'}
+      </Title>
       <Rise index={0} style={styles.form}>
         <RichTextField
           label="Announcement"
@@ -215,10 +261,12 @@ export default function AdminContent() {
           }}
           maxLength={5000}
         />
-        <View style={styles.chips}>
-          <Chip label="Send now" selected={!later} onPress={() => setLater(false)} />
-          <Chip label="Schedule for later" selected={later} onPress={() => setLater(true)} />
-        </View>
+        {!editingNote || editingNote.scheduled ? (
+          <View style={styles.chips}>
+            <Chip label="Send now" selected={!later} onPress={() => setLater(false)} />
+            <Chip label="Schedule for later" selected={later} onPress={() => setLater(true)} />
+          </View>
+        ) : null}
         {later ? (
           <View style={styles.schedule}>
             <Text style={Type.label}>Day</Text>
@@ -249,14 +297,20 @@ export default function AdminContent() {
         ) : null}
         {noteProblem ? <Text accessibilityRole="alert" style={[Type.detail, { color: Colors.error }]}>{noteProblem}</Text> : null}
         {noteDone ? <Text accessibilityLiveRegion="polite" style={[Type.detail, { color: Colors.success }]}>{noteDone}</Text> : null}
-        <Button label={later ? 'Schedule announcement' : 'Send announcement'} onPress={announce} disabled={!note.trim() || Boolean(timeProblem)} loading={noting} />
+        <Button
+          label={editingNote ? 'Save changes' : later ? 'Schedule announcement' : 'Send announcement'}
+          onPress={announce}
+          disabled={!note.trim() || Boolean(timeProblem)}
+          loading={noting}
+        />
+        {editingNote ? <Button label="Cancel" variant="text" onPress={stopEditingNote} /> : null}
         {scheduled.length ? <Section>Scheduled</Section> : null}
         {scheduled.map((n) => (
-          <NoteCard key={n.id} note={n} label={`Goes out ${whenLabel(new Date(n.at), today)}`} onDelete={() => removeNote(n)} />
+          <NoteCard key={n.id} note={n} label={`Goes out ${whenLabel(new Date(n.at), today)}`} editing={editingNote?.id === n.id} onEdit={() => editNote(n)} onDelete={() => removeNote(n)} />
         ))}
         {sent.length ? <Section>Sent</Section> : null}
         {sent.map((n) => (
-          <NoteCard key={n.id} note={n} label={`Sent ${short(n.at)}`} onDelete={() => removeNote(n)} />
+          <NoteCard key={n.id} note={n} label={`Sent ${short(n.at)}`} editing={editingNote?.id === n.id} onEdit={() => editNote(n)} onDelete={() => removeNote(n)} />
         ))}
       </Rise>
 
@@ -348,11 +402,14 @@ export default function AdminContent() {
   );
 }
 
-function NoteCard({ note, label, onDelete }: { note: Announcement; label: string; onDelete: () => void }) {
+function NoteCard({ note, label, editing, onEdit, onDelete }: { note: Announcement; label: string; editing: boolean; onEdit: () => void; onDelete: () => void }) {
   return (
     <View style={[styles.sent, note.scheduled && styles.waiting]}>
       <View style={styles.noteTop}>
-        <Text style={[Type.label, styles.flex]}>{label}</Text>
+        <Text style={[Type.label, styles.flex]}>{editing ? 'Editing above' : label}</Text>
+        <PressableScale accessibilityRole="button" accessibilityLabel={note.scheduled ? 'Edit this scheduled announcement' : 'Edit this announcement'} onPress={onEdit} style={[styles.round, styles.small]}>
+          <Icon name="edit" size={18} />
+        </PressableScale>
         <PressableScale accessibilityRole="button" accessibilityLabel={note.scheduled ? 'Delete this scheduled announcement' : 'Delete this announcement'} onPress={onDelete} style={[styles.round, styles.small]}>
           <Icon name="trash" size={18} />
         </PressableScale>
