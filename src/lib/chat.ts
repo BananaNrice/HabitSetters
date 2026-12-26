@@ -10,6 +10,11 @@ import {
 } from './chat-logic';
 import { CHAT_BUCKET } from './chat-files';
 
+function ok<T>(result: { data: T | null; error: { message: string } | null }): T {
+  if (result.error) throw new Error(result.error.message);
+  return result.data as T;
+}
+
 /** `at` is when members see it: now, or the time the coach scheduled it for. */
 export type Announcement = { id: string; body: string; at: string; scheduled: boolean };
 
@@ -28,32 +33,6 @@ export async function loadAnnouncements(client: SupabaseClient): Promise<Announc
 /** Coaches only (the database refuses anyone else). With `publishAt`, members see it and get the push then. */
 export async function postAnnouncement(client: SupabaseClient, body: string, publishAt?: Date) {
   ok(await client.from('announcements').insert(publishAt ? { body, publish_at: publishAt.toISOString() } : { body }).select('id'));
-}
-
-/**
- * Coaches only. Changes the words of an announcement. Editing never sends a second push: the push
- * goes out once, when the announcement is posted or its scheduled time comes.
- *
- * For a scheduled one, `publishAt` moves it to a new time, or `'now'` sends it at the next minute
- * check. The time only moves while it has not gone out yet, so a push can never go twice. If it went
- * out while the coach was editing, the new words are still saved and `timeKept` is true.
- */
-export async function updateAnnouncement(
-  client: SupabaseClient,
-  id: string,
-  body: string,
-  publishAt?: Date | 'now',
-): Promise<{ timeKept: boolean }> {
-  if (publishAt) {
-    const at = publishAt === 'now' ? new Date() : publishAt;
-    const moved = ok(
-      await client.from('announcements').update({ body, publish_at: at.toISOString() }).eq('id', id).is('pushed_at', null).select('id'),
-    ) as { id: string }[] | null;
-    if (moved?.length) return { timeKept: false };
-  }
-  const rows = ok(await client.from('announcements').update({ body }).eq('id', id).select('id')) as { id: string }[] | null;
-  if (!rows?.length) throw new Error('Could not save that announcement.');
-  return { timeKept: Boolean(publishAt) };
 }
 
 /** Coaches only. Members stop seeing it; a scheduled one is never sent. */

@@ -4,7 +4,7 @@ import { test } from 'node:test';
 
 import { hasMarks, parseRichText, plainText, toggleMark } from '../src/lib/rich-text';
 import { atTime, dayLabel, dayOptions, defaultSchedule, planFor, scheduleProblem, stepHour, whenLabel } from '../src/lib/schedule';
-import { updateAnnouncement } from '../src/lib/chat';
+import { updateAnnouncement } from '../src/lib/announcement-edit';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { unreadPostIds } from '../src/lib/post-reads';
 
