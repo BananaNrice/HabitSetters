@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { hasMarks, parseRichText, plainText, toggleMark } from '../src/lib/rich-text';
-import { atTime, dayLabel, dayOptions, defaultSchedule, scheduleProblem, stepHour, whenLabel } from '../src/lib/schedule';
+import { atTime, dayLabel, dayOptions, defaultSchedule, planFor, scheduleProblem, stepHour, whenLabel } from '../src/lib/schedule';
+import { updateAnnouncement } from '../src/lib/announcement-edit';
+import type { SupabaseClient } from '@supabase/supabase-js';
 import { unreadPostIds } from '../src/lib/post-reads';
 
 test('rich text: bold and highlight runs, and lone marks stay as typed', () => {
@@ -63,4 +65,56 @@ test('schedule: days, labels and times in the future only', () => {
 test('resources: the ones not opened yet are new', () => {
   assert.deepEqual(unreadPostIds(['a', 'b', 'c'], new Set(['b'])), ['a', 'c']);
   assert.deepEqual(unreadPostIds([], new Set(['b'])), []);
+});
+
+test('editing a scheduled announcement opens the picker on its own day and time', () => {
+  const plan = planFor(new Date(2026, 11, 27, 18, 30, 0));
+  assert.equal(plan.day.getTime(), new Date(2026, 11, 27).getTime());
+  assert.equal(plan.hour, 18);
+  assert.equal(plan.minute, 30);
+  assert.equal(atTime(plan.day, plan.hour, plan.minute).getTime(), new Date(2026, 11, 27, 18, 30).getTime());
+  assert.equal(planFor(new Date(2026, 11, 27, 9, 7)).minute, 0);
+});
+
+// A stand-in for the Supabase client that records each update and answers with the rows given.
+function fakeClient(answers: { id: string }[][]) {
+  const calls: { values: Record<string, unknown>; filters: string[] }[] = [];
+  const client = {
+    from: () => ({
+      update: (values: Record<string, unknown>) => {
+        const call = { values, filters: [] as string[] };
+        calls.push(call);
+        const chain = {
+          eq: (col: string, val: string) => (call.filters.push(`${col}=${val}`), chain),
+          is: (col: string, val: null) => (call.filters.push(`${col} is ${val}`), chain),
+          select: async () => ({ data: answers.shift() ?? [], error: null }),
+        };
+        return chain;
+      },
+    }),
+  } as unknown as SupabaseClient;
+  return { client, calls };
+}
+
+test('editing an announcement: words only for a sent one, and a new time only while it has not gone out', async () => {
+  // A sent one: only the words change.
+  let fake = fakeClient([[{ id: 'a' }]]);
+  assert.deepEqual(await updateAnnouncement(fake.client, 'a', 'New words'), { timeKept: false });
+  assert.deepEqual(fake.calls, [{ values: { body: 'New words' }, filters: ['id=a'] }]);
+
+  // A scheduled one moved to a new time, only if it has not been pushed.
+  const at = new Date('2026-12-28T14:00:00Z');
+  fake = fakeClient([[{ id: 'b' }]]);
+  assert.deepEqual(await updateAnnouncement(fake.client, 'b', 'Later words', at), { timeKept: false });
+  assert.deepEqual(fake.calls, [{ values: { body: 'Later words', publish_at: at.toISOString() }, filters: ['id=b', 'pushed_at is null'] }]);
+
+  // It went out while the coach was editing: the words are saved and the time is left alone.
+  fake = fakeClient([[], [{ id: 'c' }]]);
+  assert.deepEqual(await updateAnnouncement(fake.client, 'c', 'Fixed typo', 'now'), { timeKept: true });
+  assert.equal(fake.calls.length, 2);
+  assert.deepEqual(fake.calls[1], { values: { body: 'Fixed typo' }, filters: ['id=c'] });
+
+  // Nothing saved at all (deleted, or not a coach) is an error the screen shows.
+  fake = fakeClient([[]]);
+  await assert.rejects(updateAnnouncement(fake.client, 'd', 'Gone'));
 });

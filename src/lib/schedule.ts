@@ -12,6 +12,11 @@ export function dayOptions(now: Date, count = SCHEDULE_DAYS): Date[] {
 /** The chosen day at the chosen hour (0 to 23) and minute. */
 export const atTime = (day: Date, hour: number, minute: number) => new Date(day.getFullYear(), day.getMonth(), day.getDate(), hour, minute);
 
+/** The picker's day, hour and minute for a time already chosen, such as a scheduled announcement being edited. */
+export function planFor(at: Date): { day: Date; hour: number; minute: number } {
+  return { day: new Date(at.getFullYear(), at.getMonth(), at.getDate()), hour: at.getHours(), minute: Math.floor(at.getMinutes() / 15) * 15 };
+}
+
 /** Tomorrow at 9:00 AM: a sensible first suggestion. */
 export function defaultSchedule(now: Date): { day: Date; hour: number; minute: number } {
   return { day: dayOptions(now, 2)[1], hour: 9, minute: 0 };

@@ -10,6 +10,11 @@ import {
 } from './chat-logic';
 import { CHAT_BUCKET } from './chat-files';
 
+function ok<T>(result: { data: T | null; error: { message: string } | null }): T {
+  if (result.error) throw new Error(result.error.message);
+  return result.data as T;
+}
+
 /** `at` is when members see it: now, or the time the coach scheduled it for. */
 export type Announcement = { id: string; body: string; at: string; scheduled: boolean };
 
