@@ -294,12 +294,23 @@ test('reminders: skipped once done, off when nothing saved, none on reflect days
   const stack = { month: '2026-12', topic: '', innerHeading: '', outerHeading: '', tasks: sampleStack };
   const saved = { morning: '07:30', action: '11:00', evening: '21:00' };
   const morning = new Date(2026, 11, 3, 6, 0);
-  assert.equal(planReminders({ saved: {}, stack, checkIns: [], now: morning }).length, 0);
-  assert.equal(planReminders({ saved, stack, checkIns: [], now: morning, days: 1 }).length, 3);
+  assert.equal(planReminders({ saved: {}, stacks: [stack], checkIns: [], now: morning }).length, 0);
+  assert.equal(planReminders({ saved, stacks: [stack], checkIns: [], now: morning, days: 1 }).length, 3);
   const inner = sampleStack.filter((t) => t.side === 'inner').map((t) => ({ taskId: t.id, day: '2026-12-03' }));
-  assert.equal(planReminders({ saved, stack, checkIns: inner, now: morning, days: 1 }).length, 1);
-  assert.equal(planReminders({ saved, stack, checkIns: [], now: new Date(2026, 11, 27, 6, 0), days: 3 }).length, 0);
-  assert.equal(planReminders({ saved, stack, checkIns: [], now: new Date(2026, 11, 3, 12, 0), days: 1 }).length, 1);
+  assert.equal(planReminders({ saved, stacks: [stack], checkIns: inner, now: morning, days: 1 }).length, 1);
+  assert.equal(planReminders({ saved, stacks: [stack], checkIns: [], now: new Date(2026, 11, 27, 6, 0), days: 3 }).length, 0);
+  assert.equal(planReminders({ saved, stacks: [stack], checkIns: [], now: new Date(2026, 11, 3, 12, 0), days: 1 }).length, 1);
+  // In the last reflection days, the next month's first days are already scheduled from its own stack.
+  const january = { ...stack, month: '2027-01' };
+  const lateDec = new Date(2026, 11, 30, 12, 0);
+  const plan = planReminders({ saved, stacks: [stack, january], checkIns: [], now: lateDec, days: 7 });
+  assert.equal(plan.length, 15);
+  assert.equal(plan[0].key, '2027-01-01-morning');
+  // Without next month's stack, nothing is scheduled yet.
+  assert.equal(planReminders({ saved, stacks: [stack], checkIns: [], now: lateDec, days: 7 }).length, 0);
+  // Today's check-ins only stop today's reminders for that side.
+  const innerJan1 = inner.map((c) => ({ ...c, day: '2027-01-01' }));
+  assert.equal(planReminders({ saved, stacks: [stack, january], checkIns: innerJan1, now: new Date(2027, 0, 1, 6, 0), days: 2 }).length, 4);
 });
 
 test('feed links: first https link is found, and page details are read', () => {

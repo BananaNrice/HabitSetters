@@ -17,20 +17,20 @@ import { useViewMode } from './view-mode';
 export function useNotifications() {
   const { user } = useAuth();
   const { data } = useMemberData();
-  const { current, isCoach } = useStacks();
+  const { all, isCoach } = useStacks();
   const { setAdminView } = useViewMode();
   const userId = user?.id ?? null;
 
   const savedKey = JSON.stringify(data.reminders);
   const checkKey = data.checkIns.length;
-  const stackKey = current?.month ?? '';
+  const stackKey = all.map((s) => `${s.month}:${s.tasks.map((t) => t.side).join('')}`).join(',');
 
   // Reminders: the first time the member turns them on, this is also where the phone asks permission.
   useEffect(() => {
     if (!userId || isCoach) return;
-    const plan = planReminders({ saved: data.reminders, stack: current, checkIns: data.checkIns, now: new Date() });
+    const plan = planReminders({ saved: data.reminders, stacks: all, checkIns: data.checkIns, now: new Date() });
     applyReminders(plan, true).catch((error: unknown) => console.warn('Could not schedule reminders', error));
-    // The keys stand for the saved times, the check-ins and the month; the objects change every render.
+    // The keys stand for the saved times, the check-ins and the stacks; the objects change every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userId, isCoach, savedKey, checkKey, stackKey]);
 

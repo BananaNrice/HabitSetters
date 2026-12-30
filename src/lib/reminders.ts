@@ -31,27 +31,30 @@ const WORDS: Record<string, { title: string; body: string; side: Side }> = {
 export type PlannedReminder = { key: string; at: Date; title: string; body: string };
 
 /**
- * The reminders to schedule for the next few days. No reminders when the member turned them off
- * (nothing saved), on reflect days, outside this month's stack, or, for today, once that side
- * of the stack is done. At most 3 a day.
+ * The reminders to schedule for the next few days. Each day uses its own month's stack, so in the
+ * last days of a month the first days of the next month are already scheduled (a member who
+ * doesn't open the app on the 1st still gets that day's reminders). No reminders when the member
+ * turned them off (nothing saved), on reflect days, in a month with no stack, or, for today, once
+ * that side of the stack is done. At most 3 a day.
  */
-export function planReminders(opts: { saved: Record<string, string>; stack: MonthStack | null; checkIns: CheckIn[]; now: Date; days?: number }): PlannedReminder[] {
-  const { saved, stack, checkIns, now, days = 7 } = opts;
-  if (!stack || Object.keys(saved).length === 0) return [];
+export function planReminders(opts: { saved: Record<string, string>; stacks: MonthStack[]; checkIns: CheckIn[]; now: Date; days?: number }): PlannedReminder[] {
+  const { saved, stacks, checkIns, now, days = 7 } = opts;
+  if (stacks.length === 0 || Object.keys(saved).length === 0) return [];
   const times = reminderTimes(saved);
   const today = dayKey(now);
-  const sideDone = (side: Side) => {
+  const sideDone = (stack: MonthStack, side: Side) => {
     const tasks = stack.tasks.filter((t) => t.side === side);
     return tasks.length > 0 && tasks.every((t) => checkIns.some((c) => c.taskId === t.id && c.day === today));
   };
   const out: PlannedReminder[] = [];
   for (let d = 0; d < days; d++) {
     const date = new Date(now.getFullYear(), now.getMonth(), now.getDate() + d);
-    if (dayKey(date).slice(0, 7) !== stack.month || isReflectDay(date)) continue;
+    const stack = stacks.find((s) => s.month === dayKey(date).slice(0, 7));
+    if (!stack || isReflectDay(date)) continue;
     for (const r of REMINDERS) {
       const words = WORDS[r.id];
       if (!words || !stack.tasks.some((t) => t.side === words.side)) continue;
-      if (d === 0 && sideDone(words.side)) continue;
+      if (d === 0 && sideDone(stack, words.side)) continue;
       const at = new Date(date.getFullYear(), date.getMonth(), date.getDate(), Number(times[r.id].slice(0, 2)), Number(times[r.id].slice(3)));
       if (at.getTime() <= now.getTime()) continue;
       out.push({ key: `${dayKey(date)}-${r.id}`, at, title: words.title, body: words.body });
