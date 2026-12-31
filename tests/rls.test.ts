@@ -401,6 +401,27 @@ test('members can message each other privately, never someone blocked, and the c
   assert.equal(await count('select 1 from public.member_messages'), 0);
 });
 
+test('a hidden account (App Review) is left out of the people members can chat with, and members cannot hide themselves', async () => {
+  const [H1, H2] = ['00000000-0000-0000-0000-00000000005a', '00000000-0000-0000-0000-00000000005b'];
+  await signUp(H1, 'Visible Member', '1990-08-08');
+  await signUp(H2, 'App Review Member', '1990-08-08');
+  await db.exec(`
+    insert into public.memberships values ('${H1}', current_date - 1, current_date + 365);
+    insert into public.memberships values ('${H2}', current_date - 1, current_date + 365);
+    update public.profiles set hidden = true where id = '${H2}';
+  `);
+  await as(H1, async () => {
+    assert.equal(await count(`select 1 from public.community_members() where id = '${H2}'`), 0);
+    assert.equal(await count(`select 1 from public.community_members() where id = '${COACH}'`), 1);
+    await assert.rejects(db.query(`update public.profiles set hidden = true where id = '${H1}'`));
+  });
+  await as(H2, async () => {
+    // The hidden account itself still works and still sees the others.
+    assert.equal(await count(`select 1 from public.community_members() where id = '${H1}'`), 1);
+  });
+  await db.exec(`delete from auth.users where id in ('${H1}', '${H2}')`);
+});
+
 test('chat reports: a member reports what was sent to them, only the coach sees it and can act', async () => {
   const [R1, R2, R3] = ['00000000-0000-0000-0000-00000000004a', '00000000-0000-0000-0000-00000000004b', '00000000-0000-0000-0000-00000000004c'];
   for (const [id, name] of [[R1, 'Report One'], [R2, 'Report Two'], [R3, 'Report Three']]) {
