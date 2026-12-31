@@ -35,7 +35,7 @@ const load = (userId: string | null): State => ({
   loading: isRemote(userId),
 });
 
-export function MemberDataProvider({ userId, children }: PropsWithChildren<{ userId: string | null }>) {
+export function MemberDataProvider({ userId, reloadKey, children }: PropsWithChildren<{ userId: string | null; reloadKey?: string }>) {
   const [state, setState] = useState(() => load(userId));
   // Load the new member's data during render when the user changes.
   if (state.userId !== userId) setState(load(userId));
@@ -68,7 +68,7 @@ export function MemberDataProvider({ userId, children }: PropsWithChildren<{ use
     return () => {
       cancelled = true;
     };
-  }, [userId]);
+  }, [userId, reloadKey]);
 
   function warn(message: string) {
     if (warned.current) return;

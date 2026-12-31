@@ -10,9 +10,11 @@ import { forgetPushToken } from './notifications';
 import { myChatFilePaths } from './chat';
 import { removeChatFiles, removeChatFolder } from './chat-files';
 import { deleteAllPhotos } from './photos';
+import { sessionStorageKey, storedUser } from './stored-session';
 import { supabase } from './supabase';
 
-type User = { id: string; name: string };
+/** saved: signed in from the session saved on the phone, until Supabase confirms it over the network. */
+type User = { id: string; name: string; saved?: boolean };
 
 export type SignUpInput = {
   name: string;
@@ -52,6 +54,22 @@ const demo = !supabase && (__DEV__ || process.env.EXPO_PUBLIC_PREVIEW === '1');
 // Keeps the demo user signed in between restarts.
 const DEMO_USER = 'demo-user';
 
+// How long the app waits for Supabase's first answer about the session before it opens
+// with the session saved on the phone.
+const SESSION_WAIT_MS = 6000;
+
+/** The member signed in on this phone, read from the saved session with no network. */
+function savedUser(): User | null {
+  const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
+  if (!supabase || !url) return null;
+  try {
+    const found = storedUser(localStorage.getItem(sessionStorageKey(url)));
+    return found ? { ...found, saved: true } : null;
+  } catch {
+    return null;
+  }
+}
+
 function readDemoUser(): User | null {
   const name = demo ? localStorage.getItem(DEMO_USER) : null;
   return name ? { id: 'demo', name } : null;
@@ -72,21 +90,39 @@ export function AuthProvider({ children }: PropsWithChildren) {
 
   useEffect(() => {
     if (!supabase) return;
+    let answered = false;
+    // With no connection, Supabase can take a long time to answer. Open with the saved session
+    // instead of keeping the member on the splash screen.
+    const wait = setTimeout(() => {
+      if (answered) return;
+      const saved = savedUser();
+      signedIn.current = Boolean(saved);
+      setUser(saved);
+      setLoading(false);
+    }, SESSION_WAIT_MS);
     // Fires once with the stored session, then on every change.
     const { data } = supabase.auth.onAuthStateChange((event, session) => {
+      answered = true;
+      clearTimeout(wait);
       // Signed out by the server or an expired token, not by the member.
       if (event === 'SIGNED_OUT' && signedIn.current && !leaving.current) setExpired(true);
-      signedIn.current = Boolean(session);
+      // No session at start can just mean the token could not be refreshed without a connection.
+      // The saved session is still on the phone and refreshes once the connection is back.
+      const fallback = !session && event === 'INITIAL_SESSION' ? savedUser() : null;
+      signedIn.current = Boolean(session ?? fallback);
       if (session) {
         leaving.current = false;
         setExpired(false);
       }
       setUser(
-        session ? { id: session.user.id, name: session.user.user_metadata.display_name ?? 'friend' } : null,
+        session ? { id: session.user.id, name: session.user.user_metadata.display_name ?? 'friend' } : fallback,
       );
       setLoading(false);
     });
-    return () => data.subscription.unsubscribe();
+    return () => {
+      clearTimeout(wait);
+      data.subscription.unsubscribe();
+    };
   }, []);
 
   // Links in Supabase emails (reset password, confirm email) open the app with the session in the
