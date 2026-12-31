@@ -30,7 +30,7 @@ const StacksContext = createContext<Stacks | null>(null);
 
 const remote = (userId: string | null): userId is string => Boolean(supabase && userId && userId !== 'demo');
 
-export function StackProvider({ userId, children }: PropsWithChildren<{ userId: string | null }>) {
+export function StackProvider({ userId, reloadKey, children }: PropsWithChildren<{ userId: string | null; reloadKey?: string }>) {
   const today = useToday();
   const [loaded, setLoaded] = useState<{ userId: string; all: MonthStack[]; isCoach: boolean; ended: boolean; none: boolean; removed: boolean } | null>(null);
 
@@ -57,7 +57,7 @@ export function StackProvider({ userId, children }: PropsWithChildren<{ userId: 
     return () => {
       cancelled = true;
     };
-  }, [userId]);
+  }, [userId, reloadKey]);
 
   const reload = useCallback(async () => {
     if (!remote(userId)) return;

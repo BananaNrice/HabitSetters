@@ -4,7 +4,7 @@ import { useFonts } from 'expo-font';
 import { Stack, type ErrorBoundaryProps } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 
 import { ErrorNotice, MembershipEndedNotice, NoMembershipNotice, OfflineNotice, RemovedNotice, SessionNotice } from '@/components/notices';
 import { AuthProvider, useAuth } from '@/lib/auth';
@@ -16,6 +16,8 @@ import { MemberDataProvider, useMemberData } from '@/lib/store';
 import { ViewModeProvider } from '@/lib/view-mode';
 
 SplashScreen.preventAutoHideAsync();
+
+const STARTUP_WAIT_MS = 6000;
 
 /** Shown by Expo Router when a screen crashes. */
 export function ErrorBoundary({ retry }: ErrorBoundaryProps) {
@@ -33,9 +35,11 @@ export default function RootLayout() {
 
 function MemberData() {
   const { user } = useAuth();
+  // Load again once a session saved on the phone is confirmed over the network.
+  const reloadKey = user?.saved ? 'saved' : 'live';
   return (
-    <MemberDataProvider userId={user?.id ?? null}>
-      <StackProvider userId={user?.id ?? null}>
+    <MemberDataProvider userId={user?.id ?? null} reloadKey={reloadKey}>
+      <StackProvider userId={user?.id ?? null} reloadKey={reloadKey}>
         <ViewModeProvider key={user?.id ?? 'signed-out'} userId={user?.id ?? null}>
           <Navigator />
         </ViewModeProvider>
@@ -56,7 +60,20 @@ function Navigator() {
     Outfit_700Bold,
     Outfit_800ExtraBold,
   });
-  const ready = !loading && !dataLoading && !stacksLoading && (fontsLoaded || !!fontError);
+  // On a weak connection the first loads can take a long time. After a few seconds, open with what
+  // is saved on the phone and let the loads finish in the background, instead of keeping the splash up.
+  // Member data only when the phone has a saved copy, so an onboarded member never sees onboarding again.
+  const who = loading ? null : (user?.id ?? 'signed-out');
+  const [waitedFor, setWaitedFor] = useState<string | null>(null);
+  useEffect(() => {
+    if (!who) return;
+    const timer = setTimeout(() => setWaitedFor(who), STARTUP_WAIT_MS);
+    return () => clearTimeout(timer);
+  }, [who]);
+  const waitedLong = who !== null && waitedFor === who;
+  const dataReady = !dataLoading || (waitedLong && data.onboarded);
+  const stacksReady = !stacksLoading || waitedLong;
+  const ready = !loading && dataReady && stacksReady && (fontsLoaded || !!fontError);
 
   useEffect(() => {
     if (ready) SplashScreen.hideAsync();
