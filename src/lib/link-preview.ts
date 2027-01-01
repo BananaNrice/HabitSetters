@@ -38,10 +38,15 @@ export async function fetchPreview(url: string): Promise<LinkPreview> {
   try {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 4000);
-    const response = await fetch(url, { signal: controller.signal, headers: { Accept: 'text/html' } });
-    clearTimeout(timer);
-    if (!response.ok || !(response.headers.get('content-type') ?? '').includes('html')) return bare;
-    const html = (await response.text()).slice(0, 200000);
+    let html: string;
+    try {
+      const response = await fetch(url, { signal: controller.signal, headers: { Accept: 'text/html' } });
+      if (!response.ok || !(response.headers.get('content-type') ?? '').includes('html')) return bare;
+      // The time limit covers reading the page too, not only its first answer.
+      html = (await response.text()).slice(0, 200000);
+    } finally {
+      clearTimeout(timer);
+    }
     const title = meta(html, 'og:title') ?? (/<title[^>]*>([^<]*)<\/title>/i.exec(html)?.[1] ? decode(/<title[^>]*>([^<]*)<\/title>/i.exec(html)![1]) : null);
     let image = meta(html, 'og:image');
     if (image) {

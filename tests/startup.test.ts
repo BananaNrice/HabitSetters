@@ -34,6 +34,8 @@ test('sign-in and data calls get a time limit, uploads do not', () => {
   assert.equal(isQuickRequest('https://x.supabase.co/auth/v1/token?grant_type=refresh_token'), true);
   assert.equal(isQuickRequest('https://x.supabase.co/rest/v1/stacks?select=*'), true);
   assert.equal(isQuickRequest('https://x.supabase.co/storage/v1/object/feed/a.mp4'), false);
+  assert.equal(isQuickRequest('https://x.supabase.co/storage/v1/object/sign/feed/a.jpg'), true);
+  assert.equal(isQuickRequest('https://x.supabase.co/storage/v1/object/list/avatars'), true);
 });
 
 const hang: typeof fetch = (_input, init) =>
@@ -45,7 +47,11 @@ test('a hung sign-in call fails after the time limit instead of waiting forever'
   assert.ok(Date.now() - started < 1000);
 });
 
-test('an upload is not cut off by the time limit', async () => {
+test('an upload that never answers still ends, after the longer file limit', async () => {
+  await assert.rejects(timedFetch(hang, 5000, 30)('https://x.supabase.co/storage/v1/object/feed/a.mp4'), /Aborted/);
+});
+
+test('an upload is not cut off by the quick time limit', async () => {
   let gotSignal: AbortSignal | undefined;
   const base: typeof fetch = async (_input, init) => {
     gotSignal = init?.signal ?? undefined;
@@ -54,7 +60,7 @@ test('an upload is not cut off by the time limit', async () => {
   };
   const res = await timedFetch(base, 10)('https://x.supabase.co/storage/v1/object/feed/a.mp4');
   assert.equal(await res.text(), 'ok');
-  assert.equal(gotSignal, undefined);
+  assert.equal(gotSignal?.aborted, false);
 });
 
 test('a caller that cancels still cancels the request', async () => {
