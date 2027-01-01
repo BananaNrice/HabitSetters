@@ -18,7 +18,7 @@ import { success, tap } from '@/lib/haptics';
 import { removeMember, REMOVE_WARNING } from '@/lib/moderation';
 import { pickPhotos, usePhotoUrls, FEED_BUCKET, type PickedPhoto } from '@/lib/photos';
 import { openLink } from '@/lib/posts';
-import { retryOnce } from '@/lib/retry';
+import { retryWithBackoff } from '@/lib/retry';
 import { supabase } from '@/lib/supabase';
 import { useLive } from '@/lib/use-live';
 
@@ -61,7 +61,7 @@ export function Feed({ coach }: { coach: boolean }) {
     const client = supabase;
     if (!client) return;
     try {
-      const [found, r, counts] = await retryOnce(async () => {
+      const [found, r, counts] = await retryWithBackoff(async () => {
         const feed = await loadFeed(client);
         // Report counts are for the coach only; members can't see reports.
         const [reacts, reported] = await Promise.all([loadReactions(client, feed.map((p) => p.id)), coach ? loadReportCounts(client) : {}]);

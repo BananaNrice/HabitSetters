@@ -3,7 +3,7 @@
 // through RevenueCat (src/lib/purchases.ts), sold from our own screen with the App Store price.
 // A build without payments switched on (the TestFlight launch, where Coach Cher adds each member
 // herself) says membership comes from Coach Cher, with no prices, links or purchase wording.
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -113,6 +113,7 @@ function AppleJoinScreen({ onBack }: { onBack: () => void }) {
   // Yearly is first, so it is chosen until the member picks another plan.
   const pkg = packages.find((p) => p.identifier === chosenId) ?? packages[0] ?? null;
   const [busy, setBusy] = useState<'pay' | 'restore' | null>(null);
+  const paying = useRef(false);
   const [reading, setReading] = useState<LegalDoc | null>(null);
 
   // The server adds the membership row once RevenueCat tells it about the purchase, so reload after.
@@ -122,7 +123,11 @@ function AppleJoinScreen({ onBack }: { onBack: () => void }) {
   }
 
   async function pay() {
-    if (!userId || !pkg) return;
+    // A quick double tap can call this twice before the button turns grey, so a ref (which changes
+    // at once, unlike state) makes sure only one purchase starts. Apple also refuses to sell an
+    // active subscription twice, and the server saves one membership per person whatever it hears.
+    if (!userId || !pkg || paying.current) return;
+    paying.current = true;
     setBusy('pay');
     try {
       await buyMembership(userId, pkg);
@@ -140,6 +145,7 @@ function AppleJoinScreen({ onBack }: { onBack: () => void }) {
         Alert.alert('Payment not completed', 'You have not been charged. Please try again, or tap Restore purchases if you have already paid.');
       }
     } finally {
+      paying.current = false;
       setBusy(null);
     }
   }

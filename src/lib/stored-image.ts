@@ -13,6 +13,8 @@ import { useEffect, useState } from 'react';
 
 /** How long a photo may take before the backup download starts. */
 export const BACKUP_AFTER_MS = 4000;
+/** The backup download gives up after this long, so the photo can be tried again later. */
+export const BACKUP_TIMEOUT_MS = 30000;
 
 const saved = new Map<string, string>(); // storage path -> local file uri, this session
 const running = new Map<string, Promise<string | null>>();
@@ -39,9 +41,15 @@ async function download(path: string, url: string): Promise<string | null> {
   try {
     const file = new File(Paths.cache, fileName(path));
     if (!file.exists) {
-      const response = await fetch(url);
-      if (!response.ok) return null;
-      await file.write(new Uint8Array(await response.arrayBuffer()));
+      const stop = new AbortController();
+      const timer = setTimeout(() => stop.abort(), BACKUP_TIMEOUT_MS);
+      try {
+        const response = await fetch(url, { signal: stop.signal });
+        if (!response.ok) return null;
+        await file.write(new Uint8Array(await response.arrayBuffer()));
+      } finally {
+        clearTimeout(timer);
+      }
     }
     await Image.writeToCacheAsync(file.uri, path).catch(() => undefined);
     saved.set(path, file.uri);

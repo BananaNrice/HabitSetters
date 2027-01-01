@@ -12,7 +12,7 @@ import { Colors, Fonts, Type } from '@/constants/theme';
 import { useAuth } from '@/lib/auth';
 import { loadInbox, loadPeople, type Person } from '@/lib/chat';
 import { loadChatReports } from '@/lib/chat-reports';
-import { retryOnce } from '@/lib/retry';
+import { retryWithBackoff } from '@/lib/retry';
 import { inboxTime, type InboxRow } from '@/lib/chat-logic';
 import { useStacks } from '@/lib/stack-data';
 import { supabase } from '@/lib/supabase';
@@ -59,7 +59,7 @@ export function Chat({ coach }: { coach: boolean }) {
     if (!supabase || !ready) return;
     const client = supabase;
     try {
-      setInbox(await retryOnce(() => loadInbox(client, me, isCoach)));
+      setInbox(await retryWithBackoff(() => loadInbox(client, me, isCoach)));
       loaded.current = true;
       setProblem('');
     } catch {
