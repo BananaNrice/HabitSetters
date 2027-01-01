@@ -7,6 +7,7 @@ import { Alert } from 'react-native';
 
 import { emptyMemberData, parseMemberData, type MemberData } from './member-data';
 import { applyOps, loadRemote } from './remote';
+import { clearStackCache } from './stack-cache';
 import { supabase } from './supabase';
 import { diffMemberData } from './sync';
 
@@ -14,6 +15,7 @@ const storageKey = (userId: string) => `member-data:${userId}`;
 
 export function clearMemberData(userId: string) {
   localStorage.removeItem(storageKey(userId));
+  clearStackCache(userId);
 }
 
 type Store = {

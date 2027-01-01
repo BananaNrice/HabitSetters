@@ -1,9 +1,11 @@
 // The stacks Coach Cher built, for the screens. Demo mode shows a sample month instead.
-import { createContext, use, useCallback, useEffect, useState, type PropsWithChildren } from 'react';
+import { createContext, use, useCallback, useEffect, useMemo, useState, type PropsWithChildren } from 'react';
 
 import { loadIsCoach, loadMembershipState, loadStacks } from './remote';
+import { retryOnce } from './retry';
 import { sampleMonth } from './sample-stack';
 import type { MonthStack, Task } from './stack';
+import { readStackCache, writeStackCache } from './stack-cache';
 import { supabase } from './supabase';
 import { useToday } from './use-today';
 
@@ -37,22 +39,33 @@ export function StackProvider({ userId, reloadKey, children }: PropsWithChildren
   async function fetchAll(id: string) {
     if (!supabase) return { all: [], isCoach: false, ended: false, none: false, removed: false };
     const todayKey = new Date().toLocaleDateString('en-CA');
+    const client = supabase;
     const [all, isCoach, state] = await Promise.all([
-      loadStacks(supabase),
-      loadIsCoach(supabase, id).catch(() => false),
-      loadMembershipState(supabase, id, todayKey).catch(() => 'active' as const),
+      // The stacks are what the Today screen needs, so a dropped request is tried again.
+      retryOnce(() => loadStacks(client)),
+      loadIsCoach(client, id).catch(() => false),
+      loadMembershipState(client, id, todayKey).catch(() => 'active' as const),
     ]);
     return { all, isCoach, ended: state === 'ended' && !isCoach, none: state === 'none' && !isCoach, removed: state === 'removed' && !isCoach };
   }
+
+  // The copy saved on this phone last time, shown until the server answers.
+  const cached = useMemo(() => (remote(userId) ? readStackCache(userId) : null), [userId]);
 
   useEffect(() => {
     if (!supabase || !remote(userId)) return;
     let cancelled = false;
     fetchAll(userId)
-      .then((result) => !cancelled && setLoaded({ userId, ...result }))
+      .then((result) => {
+        if (cancelled) return;
+        writeStackCache(userId, result);
+        setLoaded({ userId, ...result });
+      })
       .catch((error: unknown) => {
         console.warn('Could not load stacks', error);
-        if (!cancelled) setLoaded({ userId, all: [], isCoach: false, ended: false, none: false, removed: false });
+        // No signal: keep showing the saved copy if there is one.
+        const fallback = readStackCache(userId) ?? { all: [], isCoach: false, ended: false, none: false, removed: false };
+        if (!cancelled) setLoaded({ userId, ...fallback });
       });
     return () => {
       cancelled = true;
@@ -62,15 +75,19 @@ export function StackProvider({ userId, reloadKey, children }: PropsWithChildren
   const reload = useCallback(async () => {
     if (!remote(userId)) return;
     try {
-      setLoaded({ userId, ...(await fetchAll(userId)) });
+      const result = await fetchAll(userId);
+      writeStackCache(userId, result);
+      setLoaded({ userId, ...result });
     } catch (error) {
       console.warn('Could not refresh stacks', error);
     }
   }, [userId]);
 
   const demo = !supabase;
-  const ready = demo || !remote(userId) || loaded?.userId === userId;
-  const all = demo ? [sampleMonth] : loaded && loaded.userId === userId ? loaded.all : [];
+  // What the server said this session, or else the saved copy.
+  const known = loaded?.userId === userId ? loaded : cached;
+  const ready = demo || !remote(userId) || !!known;
+  const all = demo ? [sampleMonth] : (known?.all ?? []);
   const month = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`;
   const current = demo ? sampleMonth : (all.find((s) => s.month === month) ?? null);
 
@@ -78,10 +95,10 @@ export function StackProvider({ userId, reloadKey, children }: PropsWithChildren
     all,
     current,
     loading: !ready,
-    isCoach: !demo && loaded?.userId === userId ? loaded.isCoach : false,
-    membershipEnded: !demo && loaded?.userId === userId ? loaded.ended : false,
-    noMembership: !demo && loaded?.userId === userId ? loaded.none : false,
-    removed: !demo && loaded?.userId === userId ? loaded.removed : false,
+    isCoach: !demo && known ? known.isCoach : false,
+    membershipEnded: !demo && known ? known.ended : false,
+    noMembership: !demo && known ? known.none : false,
+    removed: !demo && known ? known.removed : false,
     reload,
     findTask: (taskId) => all.flatMap((s) => s.tasks).find((t) => t.id === taskId),
   };
