@@ -2,7 +2,7 @@
 import { createContext, use, useCallback, useEffect, useMemo, useState, type PropsWithChildren } from 'react';
 
 import { loadIsCoach, loadMembershipState, loadStacks } from './remote';
-import { retryWithBackoff } from './retry';
+import { retryOnce } from './retry';
 import { sampleMonth } from './sample-stack';
 import type { MonthStack, Task } from './stack';
 import { readStackCache, writeStackCache } from './stack-cache';
@@ -42,7 +42,7 @@ export function StackProvider({ userId, reloadKey, children }: PropsWithChildren
     const client = supabase;
     const [all, isCoach, state] = await Promise.all([
       // The stacks are what the Today screen needs, so a dropped request is tried again.
-      retryWithBackoff(() => loadStacks(client)),
+      retryOnce(() => loadStacks(client)),
       loadIsCoach(client, id).catch(() => false),
       loadMembershipState(client, id, todayKey).catch(() => 'active' as const),
     ]);
