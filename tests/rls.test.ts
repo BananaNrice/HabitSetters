@@ -860,3 +860,17 @@ test('resources: each member records and sees only what they opened; the coach c
     await db.query('delete from public.posts where id = $1', [post]);
   }
 });
+
+test('the server refuses over-long stack tasks and reflection photo paths', async () => {
+  const stack = (await db.query<{ id: string }>('select id from public.stacks limit 1')).rows[0];
+  if (stack) {
+    await assert.rejects(
+      as(COACH, () => db.query("insert into public.stack_tasks (stack_id, side, position, title, when_label, detail) values ($1, 'inner', 1, repeat('x', 121), 'Morning', '')", [stack.id])),
+      /stack_tasks_title_length/,
+    );
+  }
+  await assert.rejects(
+    db.query("insert into public.reflection_photos (entry_id, user_id, path, position) values (gen_random_uuid(), $1, repeat('x', 301), 1)", [A]),
+    /reflection_photos_path_length/,
+  );
+});
